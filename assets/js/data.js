@@ -63,20 +63,21 @@ window.WORK = {
       year: '2026',
       accent: '#CD2F09',
       tags: ['Brand identity', 'Typography', 'Pattern', 'Web'],
-      purpose: 'A garden where Korean landscape meets French architecture, and the garden writes the name.',
-      role: 'Brand identity: wordmark, typography, color, pattern system, print, social, website, 3D garden map',
+      purpose: 'A humanities garden where a Korean garden meets French architecture and the questions of Nietzsche, and the garden writes the name.',
+      role: 'Brand identity: wordmark, slogan, typography, color, pattern system, print, editorial, merchandise, social, website, 3D garden map',
       live: [{ label: 'Identity site', href: 'https://m2nwu.github.io/imagearchive/identity/' }],
       cover: { src: 'medongaule/aerial.webp', alt: 'Aerial view of the Médongaule pavilion among autumn maples', pos: '50% 45%' },
       second: { src: 'medongaule/social-feed-persimmon.webp', alt: 'Social post with persimmons on a branch in the Médongaule frame' },
       home: { layout: 'full', media: [{ src: 'medongaule/aerial.webp', alt: 'Aerial view of the Médongaule pavilion among autumn maples', pos: '50% 45%' }] },
       tile: { src: 'motion/medongaule/medongaule-thumb.mp4', poster: 'motion/medongaule/medongaule-thumb-poster.webp', alt: 'Médongaule loop: the wordmark writes itself above the visiting hours, the 3D print set turns, and the camera descends into the 3D garden', ar: '3 / 2', col: '8 / 13' },
       hero: { src: 'motion/medongaule/medongaule-thumb.mp4', poster: 'motion/medongaule/medongaule-thumb-poster.webp', alt: 'The Médongaule wordmark writing itself, the printed set in 3D, then a walk through the 3D garden', video: true, ar: '3 / 2' },
-      idea: 'Médongaule is a humanities-architecture garden in Yangpyeong, Gyeonggi-do, where the beauty of the Korean garden meets French architecture, with a garden-to-table restaurant, Fati. The idea: let the garden write the name.',
+      idea: 'Médongaule is a humanities garden in Yangpyeong, Gyeonggi-do: a Korean traditional garden and a contemporary one, planned around the questions of Friedrich Nietzsche, with a garden-to-table restaurant, Fati. The idea: let the garden write the name.',
       chapters: [
         { label: 'Wordmark', text: 'In the wordmark the terminals of c, f, g, r and t end in leaves, set on The Seasons in bold and regular.',
           media: [
             { src: 'medongaule/aerial.webp', alt: 'Aerial view of the Médongaule pavilion among autumn maples', span: 'full' },
-            { src: 'medongaule/hero.webp', alt: 'Médongaule wordmark in cream over a dark forest path', span: 'full' },
+            { src: 'medongaule/hero.webp', alt: 'Médongaule wordmark in cream over a dark forest path, with Korean Traditional and Humanities Architecture Garden', span: 'full' },
+            { src: 'medongaule/slogan.webp', alt: 'The slogan under the emblem: Welcome home to Médongaule, where the beauty of a Korean garden quietly meets French architecture, and the questions of Friedrich Nietzsche lead you back to yourself, to discover timeless moments in your journey', span: 'full', cap: 'The slogan, built around the emblem.' },
             { src: 'medongaule/wordmark.webp', alt: 'Médongaule wordmark in cream on a maple orange field', span: 'full' },
             { src: 'medongaule/letterforms.webp', alt: 'Comparison of standard and leaf-tipped letterforms c, f, g, r and t', span: 'full', cap: 'Leaf terminals: c, f, g, r, t, standard against custom.' }
           ] },
@@ -91,16 +92,21 @@ window.WORK = {
             { src: 'medongaule/patterns.webp', alt: 'Grid of lattice and medallion pattern tiles in the three brand colors', span: 'full', blend: true, pad: true },
             { src: 'medongaule/courtyard-lockup.webp', alt: 'Médongaule wordmark over an aerial view of a tiled courtyard roof', span: 'full' }
           ] },
-        { label: 'Applications', text: 'Business cards, chopstick sleeves, welcome brochures, menus, social feeds and a website carry the stacked serif voice: Discover Fati, Timeless Moments, Gather around the table.',
+        { label: 'Applications', text: 'Business cards, chopstick sleeves, welcome brochures, menus, editorials, tote bags, social feeds and a website carry the stacked serif voice of the slogan.',
           media: [
             { src: 'motion/medongaule/medongaule-paper-thumb.mp4', poster: 'motion/medongaule/medongaule-paper-thumb-poster.webp', alt: 'Médongaule leaflets, menus, business cards and chopstick sleeves in 3D, lifting out of a grid and settling back', span: 'full', video: true, ar: '3 / 2' },
             { src: 'motion/medongaule/medongaule-paper-3d-float.webp', alt: 'The printed set in 3D, floating, the leaflets half folded', span: 'half' },
             { src: 'motion/medongaule/medongaule-paper-3d-detail.webp', alt: 'Low close-up in 3D of the menus, business cards and a leaflet edge', span: 'half' },
-            { src: 'medongaule/business-cards.webp', alt: 'Médongaule business cards in orange and olive', span: 'half', blend: true, pad: true },
+            { src: 'medongaule/business-cards.webp', alt: 'Médongaule business cards in olive, orange and beige, the wordmark on the front and staff names on the back', span: 'half', blend: true, pad: true },
             { src: 'medongaule/chopstick-sleeves.webp', alt: 'Patterned chopstick sleeves', span: 'half', blend: true, pad: true },
             { src: 'medongaule/brochure-orange.webp', alt: 'Welcome brochure in Maple Orange, full spread: stream garden photograph, welcome text, a row of medallions, garden notes and a Collects panel with a maple pavilion', span: 'full' },
             { src: 'medongaule/brochure-olive.webp', alt: 'Welcome brochure in Mugwort Olive, full spread: a Digital panel with a QR code, garden notes, a lone tree at dusk and a row of medallions', span: 'wide', cap: 'Welcome brochures, both spreads, in Korean and English.' },
-            { src: 'medongaule/menu.webp', alt: 'Fati menu in light and dark editions', span: 'wide', cap: 'Fati menu, light and dark editions.' }
+            { src: 'medongaule/menu.webp', alt: 'Fati menus in olive, orange and beige', span: 'wide', blend: true, pad: true, cap: 'Fati menu, three colors.' },
+            { src: 'medongaule/restaurant.webp', alt: 'Restaurant and Café over the kitchen counter at Fati', span: 'full' },
+            { src: 'medongaule/editorial-rock.webp', alt: 'Editorial spread: three women in hanbok before a great rock, beside a black-and-white portrait under the slogan', span: 'full' },
+            { src: 'medongaule/editorial-uberhaus.webp', alt: 'Editorial spread: a model in knitwear on the cover, and the towers of the Uberhaus under the slogan', span: 'full' },
+            { src: 'medongaule/editorial-pavilion.webp', alt: 'Editorial spread: a hexagonal pavilion in the Korean garden, and a cover with a seated model', span: 'full', cap: 'Editorial, three spreads.' },
+            { src: 'medongaule/tote-bags.webp', alt: 'Tote bags in beige, olive and orange: the slogan, the emblem and the wordmark', span: 'full', blend: true, pad: true, cap: 'Tote bags.' }
           ] },
         { label: 'Social & web', text: 'A feed built from the pattern system, a vertical reel, the website and a navigable 3D map of the garden.',
           media: [
@@ -109,6 +115,7 @@ window.WORK = {
             { src: 'medongaule/social-feed-persimmon.webp', alt: 'Social post with persimmons on a branch', span: 'quarter' },
             { src: 'medongaule/social-feed-mist.webp', alt: 'Social post with a misty garden view', span: 'quarter' },
             { src: 'medongaule/website-home.webp', alt: 'Médongaule website home page', span: 'wide', ar: '16 / 10', fit: 'cover', pos: '50% 0%' },
+            { src: 'medongaule/website-archive.webp', alt: 'Médongaule image archive: photographs set as a collage', span: 'wide', ar: '16 / 10', fit: 'cover', pos: '50% 0%' },
             { src: 'medongaule/garden-3d.webp', alt: 'The whole garden from above in the 3D map: ring path, pavilions and autumn woods', span: 'third', ar: '1 / 1', fit: 'cover', pos: '50% 60%', cap: '3D garden map.' }
           ] }
       ]
