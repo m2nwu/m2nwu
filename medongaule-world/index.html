@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Médongaule — 3D World</title>
+<style>
+  html,body{margin:0;height:100%;background:#9fb2c4;overflow:hidden;font:12px/1.4 ui-monospace,Menlo,monospace;color:#eef1f4}
+  canvas{display:block;width:100%;height:100%}
+  #ui{position:fixed;left:14px;bottom:14px;display:flex;flex-direction:column;gap:8px;padding:12px;background:rgba(20,23,26,.82);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.12);min-width:230px}
+  #ui.min > :not(.top){display:none}
+  #ui .help{font-size:10.5px;line-height:1.5;opacity:.7}
+  #ui .top{display:flex;justify-content:space-between;align-items:center;letter-spacing:.12em;text-transform:uppercase;font-size:11px}
+  #ui .row{display:flex;gap:4px;flex-wrap:wrap}
+  #ui label{display:flex;justify-content:space-between;gap:10px;color:#aab3bc}
+  #ui input[type=range]{width:120px}
+  #ui button{font:inherit;color:#eef1f4;background:transparent;border:1px solid rgba(255,255,255,.18);padding:4px 8px;cursor:pointer}
+  #ui button.on{background:#eef1f4;color:#15181b}
+  #load{position:fixed;inset:0;display:grid;place-items:center;color:#15181b;letter-spacing:.14em;text-transform:uppercase;font-size:11px}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="load">Loading sky + materials…</div>
+<div id="ui">
+  <div class="top"><span>Lookdev</span><button id="uiMin" title="H">–</button></div>
+  <div class="row" id="skyBtns"><button data-sky="clear" class="on">Clear</button><button data-sky="overcast">Overcast</button></div>
+  <label>Sun angle <input id="sunAz" type="range" min="0" max="360" step="1" value="215"></label>
+  <label>Exposure <input id="expo" type="range" min="0.3" max="2" step="0.02" value="1"></label>
+  <label>Trees <span class="row" id="treeBtns"><button data-t="1" class="on">On</button><button data-t="0">Off</button></span></label>
+  <label>Buildings <span class="row" id="bldBtns"><button data-b="1" class="on">Model</button><button data-b="2">Blocks</button><button data-b="0">Off</button></span></label>
+  <label>Materials <span class="row" id="matBtns"><button data-m="1" class="on">On</button><button data-m="0">Off</button></span></label>
+  <div class="row"><button id="walkBtn">Walk (V)</button><button id="droneBtn">Drone (F)</button></div>
+  <div class="help">WASD / arrows move · Shift faster · Q/E down / up<br>Space jump (walk) · Double-click to go there · Left drag rotate · Right drag pan · Wheel zoom to cursor<br>Walk: click the view, look with the mouse, Esc to exit</div>
+  <div class="row" id="camBtns"><button data-v="all">All</button><button data-v="c">Modern Garden</button><button data-v="k">Korean Garden</button><button data-v="eye1">Eye level · Idea</button><button data-v="eye2">Eye level · Maze</button><button data-v="eye3">Eye level · Seongok Seowon</button><button data-v="eye4">Eye level · Land of the Seonbi</button><button data-v="eye5">Eye level · Überhaus</button><button data-v="eye6">Eye level · Miracle on the Han</button><button data-v="eye7">Eye level · Pacheongheon</button></div>
+</div>
+
+<script src="geo.js?v=3"></script>
+<script src="terrain.js?v=1"></script>
+<script type="importmap">{ "imports": { "three": "./assets/vendor/three-0.187.0/three.module.js", "three/addons/": "./assets/vendor/three-0.187.0/jsm/" } }</script>
+<script type="module">
+/* ============ 실사 시험 화면 ============
+   목적: 새 3D 정원의 빛·하늘·지면 재질만 시험. 지형 = terrain.js(조성 전 30 m 자료를 2 m 격자로 부드럽게 보간).
+   지면 재질은 안내판 지도에서 그린 구역 마스크로 섞음: 땅(청회색) → 잔디, 정원 안 길·두 정원 사이 틈 → 마사토 길,
+   흰 면 → 화강석 판석, 정원 밖 → 숲 바닥. 건물은 높이 미정이라 흰 덩어리(자리표시). */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { placeTrees, createForest } from './forest.js?v=1';
+import { buildPlaces } from './places.js?v=33';
+
+const T = window.TERRAIN, GEO = window.GEO;
+const CFG = { K: T.K, contemporary: { origin: [1099, 153] }, korean: { anchor: [921, 503], at: [-194 * T.K / .53, 220 * T.K / .53], rot: -3, s: 1.44 } };
+const UBER_PX = [1099, 153];
+
+/* ---------- 높이: 4 m 자료를 Catmull-Rom 으로 매끈하게 ---------- */
+const HF = (() => { const b = atob(T.data), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const q = new Int16Array(u.buffer), f = new Float32Array(q.length); for (let i = 0; i < q.length; i++) f[i] = q[i] * T.scale; return f; })();
+const hv = (i, j) => HF[Math.max(0, Math.min(T.nz - 1, j)) * T.nx + Math.max(0, Math.min(T.nx - 1, i))];
+const cr = (p0, p1, p2, p3, t) => p1 + .5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+/* 장소 발자국 평탄면: 안쪽은 기단 높이 y, 바깥 f m 동안 원래 지형으로 부드럽게 이어짐. kind 'min' = 그 높이보다 높은 곳만 깎음(여정 꺼진 마당) */
+const LEVELS = [];
+function polyDist(L, x, z) { if (x < L.bb[0] - L.f || x > L.bb[2] + L.f || z < L.bb[1] - L.f || z > L.bb[3] + L.f) return 1e9;
+  const r = L.poly; let ins = false, d = 1e9; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j];
+    if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins;
+    const ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); d = Math.min(d, Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t)); }
+  return ins ? 0 : d; }
+function pathNear(L, x, z) {   // 길 띠: 중심선까지 거리(폭 바깥만), 가장 가까운 점의 다듬은 높이를 L._y 에
+  if (x < L.bb[0] || x > L.bb[2] || z < L.bb[1] || z > L.bb[3]) return 1e9; let d = 1e9, y = 0;
+  for (const c of L.ch) { if (x < c.bb[0] || x > c.bb[2] || z < c.bb[1] || z > c.bb[3]) continue; const P = c.p;
+    for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))), dd = Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t); if (dd < d) { d = dd; y = a[2] + (b[2] - a[2]) * t; } } }
+  L._y = y; return Math.max(0, d - L.hw); }
+function levelShape(L, x, z) { if (L.path) return pathNear(L, x, z); if (L.poly) return polyDist(L, x, z); const dx = x - L.x, dz = z - L.z, c = Math.cos(L.ang), s = Math.sin(L.ang), u = dx * c + dz * s, v = -dx * s + dz * c;
+  return L.round ? Math.max(0, Math.hypot(u, v) - L.hw) : Math.hypot(Math.max(0, Math.abs(u) - L.hw), Math.max(0, Math.abs(v) - L.hd)); }
+function heightAt(x, z) { let h = heightAt0(x, z);
+  for (const L of LEVELS) { const d = levelShape(L, x, z); if (d >= L.f) continue; const t = d / L.f, w = d <= 0 ? 1 : 1 - t * t * (3 - 2 * t); h = L.kind === 'quant' ? h + (Math.round((h - L.y) / L.st) * L.st + L.y - h) * w : L.kind === 'sub' ? h - L.dep * w : L.kind === 'min' ? (h > L.y ? h + (L.y - h) * w : h) : h + ((L.path ? L._y : L.y) - h) * w; }
+  return h; }
+function heightAt0(x, z) {
+  const gx = Math.max(0, Math.min(T.nx - 1.001, (x - T.x0) / T.cell)), gz = Math.max(0, Math.min(T.nz - 1.001, (z - T.z0) / T.cell));
+  const i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j, r = [];
+  for (let k = -1; k <= 2; k++) r.push(cr(hv(i - 1, j + k), hv(i, j + k), hv(i + 1, j + k), hv(i + 2, j + k), fx));
+  return cr(r[0], r[1], r[2], r[3], fz);
+}
+
+/* ---------- 지도 → 월드 좌표 (index.html 과 같은 값) ---------- */
+function toM(px, py, zone) {
+  const K = CFG.K;
+  if (zone === 'contemporary') { const o = CFG.contemporary.origin; return [(px - o[0]) * K, (py - o[1]) * K]; }
+  const k = CFG.korean, t = k.rot * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), X = (px - k.anchor[0]) * K * k.s, Z = (py - k.anchor[1]) * K * k.s;
+  return [k.at[0] + X * c - Z * s, k.at[1] + X * s + Z * c];
+}
+const ringM = (r, zone, roi) => r.map(p => toM(p[0] + roi[0], p[1] + roi[1], zone));
+const pip = (pt, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+const centroidPx = (p, zone) => { const [x0, y0] = GEO[zone].roi; let sx = 0, sy = 0; for (const q of p.o) { sx += q[0]; sy += q[1]; } return [sx / p.o.length + x0, sy / p.o.length + y0]; };
+const insidePx = (p, zone) => { const c = centroidPx(p, zone), r = GEO[zone].roi; return pip([c[0] - r[0], c[1] - r[1]], GEO[zone].silhouette[0].o); };
+const ZONES = ['contemporary', 'korean'];
+const SIL = ZONES.map(z => ringM(GEO[z].silhouette[0].o, z, GEO[z].roi));
+const GROUND = [], WHITE = [];
+for (const z of ZONES) { const G = GEO[z], roi = G.roi;
+  G.ground.filter(p => insidePx(p, z)).forEach(p => GROUND.push({ o: ringM(p.o, z, roi), h: p.h.map(h => ringM(h, z, roi)) }));
+  G.white.filter(p => insidePx(p, z) && p.A >= 120).forEach(p => { const c = centroidPx(p, z); WHITE.push({ o: ringM(p.o, z, roi), h: p.h.map(h => ringM(h, z, roi)), A: p.A, uber: z === 'contemporary' && Math.hypot(c[0] - UBER_PX[0], c[1] - UBER_PX[1]) < 40 }); });
+}
+
+/* ---------- 재질 구역 마스크 (0.25 m/px): R 잔디, G 마사토 길, B 화강석 판석, 나머지 숲 바닥 ---------- */
+const BB = (() => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; SIL.flat().forEach(p => { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); }); const m = 30; return { x0: a - m, z0: c - m, x1: b + m, z1: d + m }; })();
+const MPP = .25, MW = Math.ceil((BB.x1 - BB.x0) / MPP), MH = Math.ceil((BB.z1 - BB.z0) / MPP);
+let ZONECV = null;
+function makeMask() {
+  const mk = () => { const c = document.createElement('canvas'); c.width = MW; c.height = MH; const g = c.getContext('2d'); g.setTransform(1 / MPP, 0, 0, 1 / MPP, -BB.x0 / MPP, -BB.z0 / MPP); return [c, g]; };
+  const path = (g, rings) => { g.beginPath(); for (const r of rings) { r.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); } };
+  // the gap between the gardens: within 14 m of both outlines
+  const band = r => { const [c, g] = mk(); path(g, [r]); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 28; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.stroke(); return c; };
+  const [gap, gg] = mk(); gg.setTransform(1, 0, 0, 1, 0, 0); gg.drawImage(band(SIL[0]), 0, 0); gg.globalCompositeOperation = 'destination-in'; gg.drawImage(band(SIL[1]), 0, 0);
+  const [m, g] = mk();
+  g.fillStyle = '#000'; g.fillRect(BB.x0, BB.z0, BB.x1 - BB.x0, BB.z1 - BB.z0);
+  // paths: garden outlines + gap
+  g.fillStyle = '#00ff00'; SIL.forEach(r => { path(g, [r]); g.fill(); });
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); const tg = document.createElement('canvas'); tg.width = MW; tg.height = MH; const t2 = tg.getContext('2d'); t2.drawImage(gap, 0, 0); t2.globalCompositeOperation = 'source-in'; t2.fillStyle = '#00ff00'; t2.fillRect(0, 0, MW, MH); g.drawImage(tg, 0, 0); g.restore();
+  const holeA = h => Math.abs(h.reduce((s, q, i) => { const n = h[(i + 1) % h.length]; return s + q[0] * n[1] - n[0] * q[1]; }, 0) / 2);
+  g.fillStyle = '#ff0000'; GROUND.forEach(p => { path(g, [p.o, ...p.h.filter(h => holeA(h) > 600)]); g.fill('evenodd'); });   /* 잔디 속 작은 구멍(지도에서 딴 나무 자리)이 짙은 얼룩으로 보여 메움 */
+  g.fillStyle = '#0000ff'; WHITE.forEach(p => { path(g, [p.o, ...p.h]); g.fill('evenodd'); });
+  ZONECV = (() => { const [c, z] = mk(); z.fillStyle = '#000'; z.fillRect(BB.x0, BB.z0, BB.x1 - BB.x0, BB.z1 - BB.z0); z.fillStyle = '#fff'; path(z, [SIL[0]]); z.fill(); return c; })();
+  // 항공 사진(구글 위성, 완공 후) 분류로 덮기: 잔디·마사토/흙·콘크리트 길·나무 그늘 — 실제 길과 마당 모양 그대로
+  if (AER) {
+    const W = AER.width, H = AER.height, src = document.createElement('canvas'); src.width = W; src.height = H; const sg = src.getContext('2d'); sg.drawImage(AER, 0, 0);
+    const d = sg.getImageData(0, 0, W, H), zc = document.createElement('canvas'); zc.width = W; zc.height = H; const zg2 = zc.getContext('2d'), zd = zg2.createImageData(W, H);
+    for (let k = 0; k < W * H; k++) { const r = d.data[k * 4], gr = d.data[k * 4 + 1], b = d.data[k * 4 + 2];
+      const conc = b > 128, bed = r > 128 && gr > 128 && !conc; const soil = gr > 128 && r <= 128 && !conc; d.data[k * 4] = (r > 128 && !bed) ? 255 : (soil || bed || conc) ? 70 : 0; d.data[k * 4 + 1] = bed ? 140 : (gr > 128 || conc) ? 255 : 0;   /* 1213 '길이 왜케 일정하지 않지': 항공 분류 콘크리트 덩어리는 마사토로 — 흰 콘크리트 길은 손으로 딴 PATHS(폭 일정)에만 */   /* 드론 점검: 식재 밑 맨 흙에 풀 기운 섞음(한국정원 마당은 places 가 다시 칠함) */ d.data[k * 4 + 2] = 0;   // 노랑(4)=식재 화단: 흙 반·짙은 바닥 반
+      zd.data[k * 4] = zd.data[k * 4 + 1] = zd.data[k * 4 + 2] = 0; zd.data[k * 4 + 3] = 255; }
+    sg.putImageData(d, 0, 0); zg2.putImageData(zd, 0, 0);
+    g.imageSmoothingEnabled = true; g.filter = 'blur(1.5px)'; g.drawImage(src, AER_BOX[0], AER_BOX[1], AER_BOX[2], AER_BOX[3]); g.filter = 'none';
+    const zz = ZONECV.getContext('2d'); zz.save(); zz.setTransform(1 / MPP, 0, 0, 1 / MPP, -BB.x0 / MPP, -BB.z0 / MPP); zz.imageSmoothingEnabled = true; zz.filter = 'blur(3px)'; zz.drawImage(zc, AER_BOX[0], AER_BOX[1], AER_BOX[2], AER_BOX[3]); zz.filter = 'none';   // 0.25 m 계단 자국 없애기
+    // 손으로 딴 길(구글 위성 1212, 5 m 격자 위에서 중심선을 읽음): 폭 일정한 콘크리트 띠. 마스크엔 길(G), 구역 캔버스엔 흰색
+    const curve = (c, P) => { c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length - 1; i++) { const mx = (P[i][0] + P[i + 1][0]) / 2, mz = (P[i][1] + P[i + 1][1]) / 2; c.quadraticCurveTo(P[i][0], P[i][1], mx, mz); } const L = P[P.length - 1]; c.lineTo(L[0], L[1]); };
+    for (const [pi, [w, P]] of PATHS.entries()) { for (const [c, col] of [[g, '#00ff00'], [zz, PATH_BAR.has(pi) ? '#ffffff' : '#ff0000']]) {   /* zone G 0 = 돌길 */ c.save(); c.filter = 'none'; c.globalCompositeOperation = 'source-over'; c.lineCap = c.lineJoin = 'round'; c.strokeStyle = col; c.lineWidth = w; curve(c, P); c.stroke(); c.restore(); } }
+    zz.restore(); { const [kc, kg] = mk(); path(kg, [SIL[0]]); kg.fillStyle = '#fff'; kg.fill(); kg.lineWidth = 14; kg.lineJoin = 'round'; kg.strokeStyle = '#fff'; kg.stroke(); zz.save(); zz.setTransform(1, 0, 0, 1, 0, 0); zz.globalCompositeOperation = 'destination-in'; zz.drawImage(kc, 0, 0); zz.restore(); }   // (fill·stroke 를 따로 destination-in 하면 둘의 교집합=테두리 띠만 남던 버그)   // 콘크리트 길 마감은 현대정원(+7 m)만 — 한국정원 밝은 땅은 마사토
+  }
+  // edges stay crisp here (a canvas blur spread them over ~5 m); the shader roughens them with noise instead
+  const tex = new THREE.CanvasTexture(m); tex.flipY = false; tex.colorSpace = THREE.NoColorSpace; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;   // no mips: at eye level they smeared the edges over metres
+  return tex;
+}
+
+/* ---------- 렌더러·장면 ---------- */
+const cv = document.getElementById('gl');
+const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+R.setPixelRatio(Math.min(devicePixelRatio, 2));
+R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1; R.outputColorSpace = THREE.SRGBColorSpace;
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const S = new THREE.Scene();
+const CAM = new THREE.PerspectiveCamera(40, 1, .3, 6000);
+const CTL = new OrbitControls(CAM, cv); CTL.enableDamping = true; CTL.dampingFactor = .08; CTL.maxPolarAngle = Math.PI * .495;
+const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true;
+// shadows over the whole valley (hills shade the gardens too); edges of a smaller box showed as lines on the slopes
+const cx = T.x0 + (T.nx - 1) * T.cell / 2, cz = T.z0 + (T.nz - 1) * T.cell / 2, half = Math.max(T.nx, T.nz) * T.cell / 2 * 1.05;
+sun.target.position.set(cx, 0, cz); S.add(sun, sun.target);
+Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 10, far: 3000 });
+{ const ms = Math.min(8192, R.capabilities.maxTextureSize); sun.shadow.mapSize.set(ms, ms); } sun.shadow.bias = -.0004; sun.shadow.normalBias = .6; sun.shadow.radius = 3;
+S.fog = new THREE.FogExp2(0xb9c6d2, .00055);
+
+/* ---------- 지형 메시 (2 m) ---------- */
+const STEP = 2, X0 = T.x0 + 8, Z0 = T.z0 + 8, NX = Math.floor((T.nx - 1) * T.cell / STEP) - 8, NZ = Math.floor((T.nz - 1) * T.cell / STEP) - 8;
+const tg = new THREE.BufferGeometry(), P = new Float32Array(NX * NZ * 3);
+for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = (j * NX + i) * 3, x = X0 + i * STEP, z = Z0 + j * STEP; P[k] = x; P[k + 1] = heightAt(x, z); P[k + 2] = z; }
+const I = new Uint32Array((NX - 1) * (NZ - 1) * 6); let q = 0;
+for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b = a + 1, c = a + NX, d = c + 1; I[q++] = a; I[q++] = c; I[q++] = b; I[q++] = b; I[q++] = c; I[q++] = d; }
+tg.setAttribute('position', new THREE.BufferAttribute(P, 3)); tg.setIndex(new THREE.BufferAttribute(I, 1)); tg.computeVertexNormals();
+
+/* ---------- 지면 재질: 4종을 마스크로 섞는 셰이더 ----------
+   각 재질은 위에서 내려 찍은(xz) 좌표로 깔고, 반복 무늬가 보이지 않게 두 크기·회전으로 한 번 더 깔아 잡음으로 섞음.
+   색·노멀·거칠기를 같은 비율로 섞음. 경계는 잡음으로 살짝 흔들어 자연스럽게. */
+const TL = new THREE.TextureLoader();
+const tex = (f, srgb) => { const t = TL.load(f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = R.capabilities.getMaxAnisotropy(); return t; };
+const A = 'assets/textures/';
+const SETS = [   // [color, normal, roughness, metres per tile]
+  [A + 'Grass004/Grass004_2K-JPG_Color.jpg', A + 'Grass004/Grass004_2K-JPG_NormalGL.jpg', A + 'Grass004/Grass004_2K-JPG_Roughness.jpg', 2.2],
+  [A + 'gravelly_sand/gravelly_sand_diff_2k.jpg', A + 'gravelly_sand/gravelly_sand_nor_gl_2k.jpg', A + 'gravelly_sand/gravelly_sand_rough_2k.jpg', 2.0],
+  [A + 'granite_tile/granite_tile_diff_2k.jpg', A + 'granite_tile/granite_tile_nor_gl_2k.jpg', A + 'granite_tile/granite_tile_rough_2k.jpg', 2.4],
+  [A + 'forest_leaves_02/forest_leaves_02_diffuse_2k.jpg', A + 'forest_leaves_02/forest_leaves_02_nor_gl_2k.jpg', A + 'forest_leaves_02/forest_leaves_02_rough_2k.jpg', 3.0]
+];
+/* 1214 사용자 스케치(건축가 평면): 굵은 '바코드' 띠 = 여정(가운데 큰 8자 고리 = P0·P1), 점으로 찍은 길 = 돌길(나머지 갈래·바깥 고리) */
+const PATH_BAR = new Set([0, 1]);
+const PATHS = [   // [폭 m, 중심선 (x,z) …] — 구글 위성 1212 를 80 m 조각 8장(5 m 격자)에서 읽음. 분류 지도의 길은 그림자에 끊겨 이걸로 대신함
+  [4.2, [[-50, 21.5], [-42, 21], [-35, 20.5], [-25, 20], [-20, 20.5], [-10, 22], [-2, 27], [4, 33], [8, 40], [11.5, 46], [13, 52], [12, 60], [9, 67], [3, 73], [-1, 78], [-3, 85], [-5, 95], [-4.5, 105], [-3, 113], [-1, 120], [0, 130], [.5, 140], [0, 148], [-4, 155], [-10, 160], [-15, 166], [-18, 173], [-20.5, 180], [-22.5, 190], [-25, 200], [-28, 208], [-30, 220], [-31, 232], [-35, 242], [-42, 250], [-52, 255]]],   // 렌즈 잔디 북·동쪽 호 → 남북 등뼈 → 이데아 고리 동쪽
+  [5, [[-52, 255], [-65, 256.5], [-78, 254], [-88, 248], [-94, 238], [-96, 225], [-95, 212], [-91, 202], [-84, 197], [-77, 193], [-72, 187], [-68, 180], [-65, 172], [-62, 162], [-60.5, 150], [-60, 135], [-60.5, 125], [-62, 118], [-66, 111], [-71, 103], [-75, 95], [-77.5, 85], [-78, 75], [-76.5, 65], [-73, 54], [-69, 46], [-63, 39.5], [-56, 34], [-50, 27.5], [-46, 22.5], [-42, 21]]],   // 이데아 고리 서쪽 → 큰 서쪽 길 → 미로 바깥 눈물방울 호
+  [5, [[-52, 255], [-45, 262], [-38, 270], [-34, 280]]],
+  [3, [[-42, 22], [-36, 30], [-31, 40], [-29.5, 52], [-30, 63], [-31.5, 72], [-36, 80], [-44, 87.5], [-55, 87.5], [-65, 83.5], [-72, 75], [-74.5, 68]]],   // 미로 둘레 안쪽 호(렌즈 서쪽 가장자리)
+  [3, [[-6, 80], [-12, 83], [-17, 87]]],
+  [2, [[24, 40], [24, 50], [18, 61], [10, 67]]],
+  [2.5, [[-20, -36], [-10, -38.5], [0, -38.5], [8, -36.5], [13, -32], [14.5, -25]]], [2.5, [[-20, -31], [-13, -25.5], [-5, -22], [3, -21], [10, -23], [14.5, -25]]],   // 위버하우스 북쪽 눈 모양 정원
+  [3.5, [[55, 125], [55, 150], [53, 175], [50, 190], [45, 200], [38, 210], [31, 222], [25, 234]]],
+  [3.5, [[-30, 226], [-22, 226], [-15, 222], [-11, 220]]], [3, [[19, 217], [27, 214]]], [3, [[-1, 203], [-3, 197]]], [3, [[2, 236], [0, 245], [-2, 252]]],   // 불굴의 정신 고리에서 나가는 길
+  // 1213 '빠진 연결 길 이어줘': 항공 분류 덩어리를 끈 뒤 비게 된 갈래 — 구글 위성(Z19) 위에 지금 길을 겹쳐 놓고 밝은 띠를 따라 읽음
+  [3, [[-47, 22], [-48, 31], [-49, 41]]],                          // 미로 북쪽으로 들어가는 곧은 길
+  [3, [[-110, 62.5], [-95, 66], [-85, 70], [-79, 74]]],            // 서쪽(한국정원 쪽)에서 미로 둘레 길로 들어오는 길
+  [3, [[-70, 97.5], [-60, 95], [-50, 92.5]]],                      // 서쪽 큰길 → 작은 자유
+  [3, [[-58, 116], [-50, 114.5], [-43, 113.5]]], [3, [[-12, 107.5], [-4, 107]]],   // 화장실 앞 보행로 양 끝을 큰길에 이음
+  [2.5, [[-61, 181], [-60, 190], [-59, 197]]],                     // 여정 서쪽 광장 → 이데아 쪽 남북 길
+  [2, [[-33, 187], [-25, 194]]],                                   // 여정 남동쪽 대각선 갈래
+  [4, [[6, 30], [20, 29], [35, 30], [45, 35], [48, 46], [48, 62], [48, 78], [50, 90], [53, 103], [55, 115], [55, 125]]],   // 1214 스케치 동쪽 바깥 점선 고리 = 위성의 가로줄 계단 길(x 44–52, z 40–82) → 한강의 기적 쪽 길(P8)로 이음
+];
+// 1213 사용자 '길에 울퉁불퉁한 경사는 없었으면': 길 중심선 높이를 길 따라 ±9 m 로 고르게 다듬고 길 폭 + 3.5 m 까지 그 높이로 맞춤.
+//   1차(장소 전) = 맨땅 기준, 2차(장소 뒤) = 장소 평탄면 안쪽 점은 고정하고 그 사이만 다시 다듬어 장소 가장자리 턱을 비탈로 이음
+function addPathLevels(pin) {
+  /* 1214 사용자 '한국정원 안에도 지형때문에 덮혀있는데': 2차 길 띠가 장소 평탄면 뒤에 붙어 마당 평탄면을 덮어씀(파청헌 담·연못 테 묻힘)
+     → 2차는 1차 자리에 끼워 넣어 장소 평탄면이 항상 마지막에 적용되게 */
+  const at = pin ? LEVELS.findIndex(L => L.path) : -1, NEW = [];
+  if (at >= 0) for (let i = LEVELS.length - 1; i >= 0; i--) if (LEVELS[i].path) LEVELS.splice(i, 1);
+  for (const [w, P0] of PATHS) {
+    const pts = [P0[0]]; for (let i = 1; i < P0.length - 1; i++) { const s0 = pts[pts.length - 1], c = P0[i], e = i < P0.length - 2 ? [(P0[i][0] + P0[i + 1][0]) / 2, (P0[i][1] + P0[i + 1][1]) / 2] : P0[i + 1]; for (let k = 1; k <= 6; k++) { const t = k / 6; pts.push([(1 - t) * (1 - t) * s0[0] + 2 * (1 - t) * t * c[0] + t * t * e[0], (1 - t) * (1 - t) * s0[1] + 2 * (1 - t) * t * c[1] + t * t * e[1]]); } }
+    if (P0.length === 2) pts.push(P0[1]);
+    const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const raw = pts.map(p => heightAt(p[0], p[1])), fix = pts.map(p => pin ? LEVELS.some(L => !L.path && L.kind !== 'sub' && levelShape(L, p[0], p[1]) <= 0) : false); let ys = raw.slice();
+    for (let pass = 0; pass < (pin ? 6 : 3); pass++) ys = ys.map((_, i) => { if (fix[i]) return raw[i]; let sw = 0, sy = 0; for (let j = 0; j < pts.length; j++) { const dd = Math.abs(acc[j] - acc[i]); if (dd > 9) continue; const ww = (1 - dd / 9.01) * (fix[j] ? 3 : 1); sw += ww; sy += ys[j] * ww; } return sy / sw; });
+    const p3 = pts.map((p, i) => [p[0], p[1], ys[i]]), ch = [];
+    for (let i = 0; i < p3.length - 1; i += 16) { const c = p3.slice(i, i + 17), m = w / 2 + 4; ch.push({ p: c, bb: [Math.min(...c.map(q => q[0])) - m, Math.min(...c.map(q => q[1])) - m, Math.max(...c.map(q => q[0])) + m, Math.max(...c.map(q => q[1])) + m] }); }
+    const bb = [Math.min(...ch.map(c => c.bb[0])), Math.min(...ch.map(c => c.bb[1])), Math.max(...ch.map(c => c.bb[2])), Math.max(...ch.map(c => c.bb[3]))];
+    NEW.push({ path: true, ch, bb, hw: w / 2 + .4, f: 3.5, kind: 'flat' });
+  }
+  if (at >= 0) LEVELS.splice(at, 0, ...NEW); else LEVELS.push(...NEW);
+  const p = tg.attributes.position; for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k); p.setY(k, heightAt(x, z)); } p.needsUpdate = true; tg.computeVertexNormals();
+}
+addPathLevels(false);
+const AER_BOX = [-300, -110, 440, 410];   // tools/aerialworld.cjs + aerialclass.cjs, 0.25 m/px
+const AER = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'assets/aerial_class.png?v=5'; });
+const U = {
+  uMask: { value: makeMask() }, uZone: { value: (() => { const t = new THREE.CanvasTexture(ZONECV); t.flipY = false; t.colorSpace = THREE.NoColorSpace; return t; })() }, uBox: { value: new THREE.Vector4(BB.x0, BB.z0, BB.x1 - BB.x0, BB.z1 - BB.z0) }, uMat: { value: 1 },
+  uScale: { value: new THREE.Vector4(...SETS.map(s => s[3])) }
+};
+SETS.forEach((s, i) => { U['uC' + i] = { value: tex(s[0], true) }; U['uN' + i] = { value: tex(s[1]) }; U['uR' + i] = { value: tex(s[2]) }; });
+
+// soil, grass and stone reflect less than the default 4 % at grazing angles — against the sun the default turned the ground milky
+const groundMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 1, metalness: 0, specularIntensity: .45 });
+groundMat.onBeforeCompile = sh => {
+  Object.assign(sh.uniforms, U);
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
+    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+  const dec = ['uMask', 'uZone', ...[0, 1, 2, 3].flatMap(i => ['uC' + i, 'uN' + i, ...(i < 3 ? ['uR' + i] : [])])]   /* 숲 바닥 거칠기는 잔디 것으로 — 텍스처 칸 16개 한도 */.map(n => 'uniform sampler2D ' + n + ';').join('\n');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+varying vec3 vWP; varying vec3 vWN;
+${dec}
+uniform vec4 uBox; uniform vec4 uScale; uniform float uMat;
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ return .5 * vnoise(p) + .25 * vnoise(p * 2.03 + 7.1) + .125 * vnoise(p * 4.01 + 3.3); }
+vec4 W; vec3 albedoMix; vec3 nrmMix; float roughMix;
+mat2 rot2(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+// sample one material twice (two scales / rotations) and blend by noise so the tiling does not show
+// far away the few-metre tile repeats faster than the pixels can follow (moiré), and any larger copy shows as a grid:
+// fade to the texture's average colour (lowest mip) and let the large-scale noise carry the variation
+#define SAMP(C, N, Rr, sc) { \
+  vec2 uA = vec2(vWP.x, -vWP.z) / sc; vec2 uB = rot2(1.1) * vec2(vWP.x, -vWP.z) / (sc * 1.73) + .37; \
+  float m = smoothstep(.35, .65, fbm(vWP.xz * .045)); \
+  c = mix(mix(texture2D(C, uA).rgb, texture2D(C, uB).rgb, m), texture2D(C, uA, 12.).rgb, farW); \
+  n = mix(mix(texture2D(N, uA).xyz, texture2D(N, uB).xyz, m), vec3(.5, .5, 1.), farW) * 2. - 1.; \
+  r = mix(mix(texture2D(Rr, uA).g, texture2D(Rr, uB).g, m), texture2D(Rr, uA, 12.).g, farW); }
+`)
+    .replace('#include <map_fragment>', `
+{
+  vec2 mu = (vWP.xz - uBox.xy) / uBox.zw;
+  vec2 wob = (vec2(fbm(vWP.xz * .35), fbm(vWP.xz * .35 + 19.7)) - .5) * 0.8 / uBox.zw;   // ±0.4 m ragged edges
+  vec3 mk = texture2D(uMask, mu + wob).rgb;   // clamp-to-edge; the mask has a black 30 m border (a branch here drew the box edges as lines)
+  float wf = clamp(1. - mk.r - mk.g - mk.b, 0., 1.);
+  W = vec4(mk.r, mk.g, mk.b, wf); W /= max(W.x + W.y + W.z + W.w, 1e-3);
+  float zcr = smoothstep(.4, .6, texture2D(uZone, mu).r);   /* 1213 걷기 점검: 가장자리 노이즈(wob)가 길 테두리를 톱니로 만듦 → 뺌 */ W = mix(W, vec4(0., 1., 0., 0.), zcr);   // 콘크리트 길 가장자리는 또렷하게(흙·풀 흔들림 무시)
+  vec3 c; vec3 n; float r;
+  float farW = smoothstep(25., 140., length(vWP - cameraPosition));
+  albedoMix = vec3(0); nrmMix = vec3(0); roughMix = 0.;
+  { SAMP(uC0, uN0, uR0, uScale.x) c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, .74) * vec3(1.02, .97, .86); /* 1214 검토 2·3차: 형광 연두 잔디 → 영상처럼 채도 낮고 누런 잔디 */ albedoMix += c * W.x; nrmMix += n * W.x; roughMix += r * W.x; }
+  { SAMP(uC1, uN1, uR1, uScale.y)
+    // 현대정원 길: 흰 콘크리트 포장(드론 영상), 3 m마다 줄눈 — 한국정원은 마사토 그대로
+    float zc = zcr;
+    // 영원(SPACE 'PATH'): 고리 길을 60 구간으로 끊고 구간마다 다른 마감(갈기·솔질·씻기·쪼기·자갈…) + 흰 대리석·녹색·적색 화강석 기하 문양 100개 박음
+    vec2 sc6 = floor(vWP.xz / 6.5); float hsec = h21(sc6 + 3.7);
+    vec3 cc = vec3(.5, .495, .47) * (.9 + .14 * hsec) * (.9 + .16 * fbm(vWP.xz * (1.2 + hsec * 3.)));   // 영상 11:06: 밝은 회색 판석(흰색으로 날리지 않게)
+    { vec2 fl = vWP.xz / vec2(1.2, .8); fl.x += step(1., mod(floor(fl.y), 2.)) * .5; vec2 ff = abs(fract(fl) - .5); float jn = 1. - smoothstep(.0, .035, min(.5 - ff.x, .5 - ff.y) * .8); cc *= 1. - .22 * jn; cc *= .94 + .1 * h21(floor(fl)); }   // 1.2×0.8 m 판석 엇갈림 줄눈
+    cc = mix(cc, cc * (.8 + .4 * vnoise(vWP.xz * 9.)), step(.7, hsec));                       // 자갈 박은 구간
+    { /* 1214 스케치 '점으로 찍은 길 = 돌길': 0.2–0.3 m 막돌(박석) 포장, 돌마다 색 다르게 + 짙은 마사 줄눈 */
+      float zs = zc * (1. - smoothstep(.4, .6, texture2D(uZone, mu).g));
+      if (zs > .001) { vec2 q = vWP.xz / .2; vec2 gq = floor(q), fq = fract(q); float d1 = 8., d2 = 8.; vec2 bid = gq;
+        for (int yy = -1; yy <= 1; yy++) for (int xx = -1; xx <= 1; xx++) { vec2 o = vec2(float(xx), float(yy)); vec2 hp = vec2(h21(gq + o), h21(gq + o + 17.3)); vec2 rr = o + .2 + .6 * hp - fq; float dd = dot(rr, rr); if (dd < d1) { d2 = d1; d1 = dd; bid = gq + o; } else if (dd < d2) d2 = dd; }
+        float edge = sqrt(d2) - sqrt(d1), sid = h21(bid + 5.1);
+        vec3 st = mix(vec3(.22, .215, .2), vec3(.33, .31, .28), sid) * (.86 + .2 * h21(bid + 9.7)) * (.92 + .12 * vnoise(vWP.xz * 14.));
+        st = mix(st, st * vec3(1.06, .96, .86), step(.82, h21(bid + 2.2)));   // 가끔 누런 돌
+        vec3 jt = vec3(.2, .19, .17) * (.9 + .2 * vnoise(vWP.xz * 30.));
+        cc = mix(cc, mix(jt, st, smoothstep(.05, .14, edge)), zs); } }
+    /* 1213 사용자 '길에 문양 중앙 정렬': 6.5 m 월드 격자 줄눈·9 m 격자 문양은 길 방향과 안 맞음 → 지형 위 별도 메시(PATH_DECOR)로 길 중심선 따라 놓음 */
+    { float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, .5) * vec3(1., .98, .95); }   // 마사토 채도 절반: 주황 흙 → 위성의 회베이지 자갈
+    c = mix(c, cc, zc); n = mix(n, vec3(0, 0, 1), zc * .9); r = mix(r, .82, zc);
+    albedoMix += c * W.y; nrmMix += n * W.y; roughMix += r * W.y; }
+  { SAMP(uC2, uN2, uR2, uScale.z) albedoMix += c * W.z; nrmMix += n * W.z; roughMix += r * W.z; }
+  { SAMP(uC3, uN3, uR0, uScale.w) albedoMix += c * W.w; nrmMix += n * W.w; roughMix += r * W.w; }
+  // large-scale colour variation (patches of lusher / drier ground), strongest on grass and forest floor
+  vec3 canopy = vec3(.22, .36, .18);
+  albedoMix = mix(albedoMix, albedoMix * canopy, W.w);
+  float macro = (fbm(vWP.xz * .012) - .5) + .6 * (fbm(vWP.xz * .05 + 4.) - .5);
+  albedoMix *= 1. + clamp(macro, -.45, .6) * (.16 * W.x + .35 * W.w + .12 * W.y);   // 잔디 위 짙은 얼룩(콩팥 모양) 줄임
+  albedoMix = mix(vec3(.55), albedoMix, uMat);
+  diffuseColor.rgb *= albedoMix;
+}`)
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.9, clamp(roughMix, mix(.75, .55, W.z), 1.), uMat);')
+    .replace('#include <normal_fragment_maps>', `
+{
+  vec3 Nw = normalize(vWN);
+  vec3 Tw = normalize(vec3(1, 0, 0) - Nw * Nw.x);
+  vec3 Bw = normalize(cross(Nw, Tw));            // points to -z, matching the v = -z mapping
+  vec3 nt = normalize(mix(vec3(0, 0, 1), nrmMix, uMat));
+  vec3 nw = normalize(Tw * nt.x + Bw * nt.y + Nw * nt.z);
+  normal = normalize((viewMatrix * vec4(nw, 0.)).xyz);
+}`);
+};
+const terrain = new THREE.Mesh(tg, groundMat); terrain.receiveShadow = true; terrain.castShadow = true; S.add(terrain);
+
+/* ---------- 흰 덩어리: 높이 미정의 자리표시 (큰 면은 판석이 대신하므로 건물만) ---------- */
+const massMat = new THREE.MeshStandardMaterial({ color: 0xe9e6df, roughness: .82, metalness: 0 });
+const masses = new THREE.Group(); masses.visible = false; S.add(masses);   // 장소 모델(places.js)이 대신함 — '자리표시' 버튼으로 비교
+for (const w of WHITE) {
+  if (w.A > 3000 && !w.uber) continue;            // plazas / large fields: the granite on the ground stands in for them
+  const h = w.uber ? 14 : 2.2;
+  let lo = 1e9, hi = -1e9; w.o.forEach(p => { const y = heightAt(p[0], p[1]); lo = Math.min(lo, y); hi = Math.max(hi, y); });
+  const sh = new THREE.Shape(w.o.map(p => new THREE.Vector2(p[0], -p[1])));
+  w.h.forEach(hh => sh.holes.push(new THREE.Path(hh.map(p => new THREE.Vector2(p[0], -p[1])))));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: hi - lo + h + .5, bevelEnabled: false, curveSegments: 1 });
+  g.rotateX(-Math.PI / 2); g.translate(0, lo - .5, 0);
+  const m = new THREE.Mesh(g, massMat); m.castShadow = m.receiveShadow = true; masses.add(m);
+}
+
+/* ---------- 하늘: HDRI 로 배경·주변광, 해는 HDRI 의 가장 밝은 점에 맞춘 방향광 ---------- */
+const SKY = {
+  clear: { file: 'assets/hdri/kloofendal_48d_partly_cloudy_puresky-2k.hdr', sun: 2.6, env: 1.0, fog: 0xbfcbd6, fogD: .00055 },
+  overcast: { file: 'assets/hdri/kloofendal_overcast_puresky-2k.hdr', sun: .35, env: 1.25, fog: 0xc4c9ce, fogD: .0008 }
+};
+const pmrem = new THREE.PMREMGenerator(R);
+const hdrL = new HDRLoader().setDataType(THREE.FloatType);
+const cache = {};
+async function loadSky(name) {
+  if (cache[name]) return cache[name];
+  const t = await hdrL.loadAsync(SKY[name].file); t.mapping = THREE.EquirectangularReflectionMapping;
+  // brightest texel → sun direction in the HDRI's own frame
+  const { data, width: w, height: h } = t.image; let best = -1, bi = 0;
+  for (let i = 0; i < w * h; i++) { const l = data[i * 4] * .2126 + data[i * 4 + 1] * .7152 + data[i * 4 + 2] * .0722; if (l > best) { best = l; bi = i; } }
+  const px = bi % w, py = Math.floor(bi / w), u = (px + .5) / w, v = 1 - (py + .5) / h;
+  const el = (v - .5) * Math.PI, az = (u - .5) * 2 * Math.PI;
+  const dir = new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
+  return cache[name] = { bg: t, env: pmrem.fromEquirectangular(t).texture, dir, elev: el * 180 / Math.PI };
+}
+let skyName = 'clear', sky = null, forest = null, places = null;
+/* 1214 영상 연못 비교: 수면이 scene.environment(옅은 하늘)를 비스듬히 그대로 반사해 하얗게 뜸 → 물 재질에 env 를 직접 걸어 envMapIntensity(.3)가 먹게 함 */
+function waterEnv() { if (!places || !sky) return; places.group.traverse(o => { if (o.isMesh && o.name && o.name.startsWith('물 ') && o.material.envMap !== sky.env) { o.material.envMap = sky.env; o.material.envMapRotation.copy(S.environmentRotation); o.material.needsUpdate = true; } else if (o.isMesh && o.name && o.name.startsWith('물 ')) o.material.envMapRotation.copy(S.environmentRotation); }); }
+function applySun() {
+  const rot = THREE.MathUtils.degToRad(+document.getElementById('sunAz').value);
+  S.backgroundRotation.set(0, rot, 0); S.environmentRotation.set(0, rot, 0); waterEnv();
+  // the environment is looked up with the inverse rotation, so the world sun direction turns by -rot
+  const d = sky.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -rot);
+  sun.position.copy(sun.target.position).addScaledVector(d, 1200);
+}
+async function setSky(name) {
+  skyName = name; sky = await loadSky(name); const c = SKY[name];
+  S.background = sky.bg; S.environment = sky.env; S.environmentIntensity = c.env; S.backgroundIntensity = 1; waterEnv();
+  sun.intensity = c.sun; S.fog.color.set(c.fog); S.fog.density = c.fogD;
+  if (forest) { forest.uni.fogDensity.value = c.fogD; forest.uni.uLight.value = name === 'clear' ? 1 : .55; }
+  if (places) requestAnimationFrame(() => places.refresh());
+  document.querySelectorAll('#skyBtns button').forEach(b => b.classList.toggle('on', b.dataset.sky === name));
+  applySun();
+}
+
+/* ---------- 시점 ---------- */
+let PINS = [];
+const pinXZ = key => { const p = PINS.find(q => q.key === key); return p ? [p.x, p.z] : null; };
+function view(v) { if (typeof walk !== "undefined" && walk.on) walkToggle(false); if (typeof flyTo !== "undefined") flyTo.on = false;
+  const c = BB, mid = [(c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2];
+  const sets = {
+    all: { t: mid, d: 760, th: -0.9, ph: 1.0 },
+    c: { t: [40, 220], d: 380, th: -0.6, ph: 1.05 },
+    k: { t: toM(921, 503, 'korean'), d: 300, th: 2.4, ph: 1.05 }
+  };
+  const eyes = { eye1: 'C-2', eye2: 'C-6', eye3: 'K-23', eye4: 'C-7', eye5: 'C-15', eye6: 'C-13', eye7: 'K-7' }, eyeD = { eye4: 9.8, eye5: 40, eye6: 14, eye7: 9 };
+  if (eyes[v]) {
+    // 영상 속 시점과 맞춘 것은 EYE_AT (대상 중심·바라보는 방향·거리), 나머지는 핀에서 정원 가운데 쪽으로 22 m
+    const EYE_AT = { eye5: { t: [-1.8, 1.2], a: Math.PI / 2 + .25, d: 46, ty: 6 }, eye3: { t: [-153, 21], a: 1.25, d: 28, ty: 3 },
+      eye2: { t: [-52.3, 60.1], a: Math.PI / 2 + .5, d: 27, ty: 2 }, eye6: { t: [46.5, 131.2], a: Math.PI + .35, d: 20, ty: 1.2 }, eye7: { t: [-100, 132], a: 2.29, d: 11, ty: 2 }, eye1: { t: [-63, 224.5], a: 2.6, d: 27, ty: 0 } }, e = EYE_AT[v];   // 1212: 위성 기준으로 옮긴 장소 중심(핀은 옛 자리)
+    const p = e ? e.t : (pinXZ(eyes[v]) || mid), y = heightAt(p[0], p[1]);
+    const dd = e ? e.d : (eyeD[v] || 22); let dx = mid[0] - p[0], dz = mid[1] - p[1]; if (e) { dx = Math.cos(e.a); dz = Math.sin(e.a); }
+    const L = Math.hypot(dx, dz) || 1, ex = p[0] + dx / L * dd, ez = p[1] + dz / L * dd;
+    // 장소 모델 바닥(기단) 위에 서기: 아래로 광선을 쏴 가장 높은 면
+    let gy = heightAt(ex, ez); if (places) { const rc = new THREE.Raycaster(new THREE.Vector3(ex, gy + 40, ez), new THREE.Vector3(0, -1, 0)); const hit = rc.intersectObject(places.group, true).find(h => h.point.y < gy + 3); if (hit) gy = Math.max(gy, hit.point.y); }
+    CAM.position.set(ex, gy + 1.6, ez); CAM.fov = 66; CAM.updateProjectionMatrix();   // 영상(광각)과 비슷한 화각
+    CTL.target.set(p[0], Math.max(y, gy) + (e ? e.ty : 1.5), p[1]);
+  } else {
+    CAM.fov = 40; CAM.updateProjectionMatrix();
+    const s = sets[v], y = heightAt(s.t[0], s.t[1]);
+    CTL.target.set(s.t[0], y, s.t[1]);
+    CAM.position.set(s.t[0] + s.d * Math.sin(s.ph) * Math.sin(s.th), y + s.d * Math.cos(s.ph), s.t[1] + s.d * Math.sin(s.ph) * Math.cos(s.th));
+  }
+  CTL.update();
+  document.querySelectorAll('#camBtns button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+}
+
+/* ---------- 조작 ---------- */
+document.querySelectorAll('#skyBtns button').forEach(b => b.onclick = () => setSky(b.dataset.sky));
+document.getElementById('sunAz').oninput = applySun;
+document.getElementById('expo').oninput = e => R.toneMappingExposure = +e.target.value;
+document.querySelectorAll('#matBtns button').forEach(b => b.onclick = () => { U.uMat.value = +b.dataset.m; document.querySelectorAll('#matBtns button').forEach(x => x.classList.toggle('on', x === b)); });
+document.querySelectorAll('#camBtns button').forEach(b => b.onclick = () => view(b.dataset.v));
+document.getElementById('uiMin').onclick = () => document.getElementById('ui').classList.toggle('min');
+addEventListener('keydown', e => { if (e.key === 'h' || e.key === 'H') document.getElementById('ui').classList.toggle('min'); });
+
+function resize() { R.setSize(innerWidth, innerHeight, false); CAM.aspect = innerWidth / innerHeight; CAM.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+/* ---------- 드론 비행: 장소마다 낮게 반 바퀴씩 돌며 정원 전체를 한 바퀴(약 6분), D 키·버튼으로 켜고 끔 ---------- */
+const DRONE_STOPS = [   // [대상 x, z, 돌 반지름, 높이] — 1212 점검: 위버하우스 기둥·한국정원 숲(15 m)에 파묻혀 높이·반지름 올림
+  [-4, -2.5, 50, 34], [-52, 60, 36, 24], [-20, 30, 46, 30], [-25, 91, 32, 20], [-28, 129, 32, 20], [-41, 179, 32, 20], [-63, 225, 40, 24],
+  [4, 219, 34, 22], [-15, 170, 40, 26], [20, 161, 32, 22], [46, 131, 36, 22], [28, 104, 34, 22], [15, 60, 46, 30],
+  [-100, 132, 38, 30], [-123, 114, 38, 30], [-105, 162, 40, 30], [-148, 142, 38, 30], [-138, 61, 38, 30], [-156, 24, 44, 32], [-213, 2, 36, 28], [-60, 10, 70, 48]];
+let drone = null;
+function buildDrone() {
+  const cp = [], tp = []; let a0 = Math.PI * .25;
+  DRONE_STOPS.forEach(([x, z, r, h], i) => { const y = heightAt(x, z);
+    for (let k = 0; k < 4; k++) { const a = a0 + k * Math.PI / 6; cp.push(new THREE.Vector3(x + Math.cos(a) * r, y + h, z + Math.sin(a) * r)); tp.push(new THREE.Vector3(x, y + 1.5, z)); }
+    a0 += Math.PI * .5 + .7; });
+  const cc = new THREE.CatmullRomCurve3(cp, true, 'centripetal', .5), tc = new THREE.CatmullRomCurve3(tp, true, 'centripetal', .5);
+  return { cc, tc, len: cc.getLength(), u: 0, last: performance.now(), speed: 7 };   // 7 m/s
+}
+function droneAt(u) { const p = drone.cc.getPointAt(u), t = drone.tc.getPointAt(u), g = heightAt(p.x, p.z) + 20;   /* 나무(≈15 m) 위로 */ CAM.position.set(p.x, Math.max(p.y, g), p.z); CTL.target.copy(t); CAM.fov = 55; CAM.updateProjectionMatrix(); CAM.lookAt(t); }
+function droneToggle(on = !drone?.on) { if (on && walk.on) walkToggle(false); if (!drone) drone = buildDrone(); drone.on = on; drone.last = performance.now(); CTL.enabled = !on; document.getElementById('droneBtn').classList.toggle('on', on); }
+document.getElementById('droneBtn').onclick = () => droneToggle();
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'KeyF') droneToggle(); });   // 1213: D 는 WASD 이동에 씀 → 드론은 F
+window.__drone = { toggle: droneToggle, at: u => { if (!drone) drone = buildDrone(); droneAt(u); }, get state() { return drone; } };
+/* ---------- 1213 사용자 '월드에서 움직이기가 너무 힘들어': 키보드 이동·커서 쪽 확대·더블클릭 이동·걷기 모드 ---------- */
+CTL.zoomToCursor = true; CTL.screenSpacePanning = false; CTL.panSpeed = 1.3; CTL.zoomSpeed = 1.5; CTL.rotateSpeed = .8; CTL.minDistance = 1.5; CTL.maxDistance = 1800;
+const KEYS = new Set(), MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (MOVE.includes(e.code)) { KEYS.add(e.code); e.preventDefault(); if (drone?.on) droneToggle(false); } if (e.code === 'KeyV') walkToggle(); if (e.code === 'Space' && walk.on) { e.preventDefault(); if (walk.ground) { walk.vy = 9.6; walk.ground = false; } } });   // 1213 '점프도 되게': 약 1.2 m
+addEventListener('keyup', e => KEYS.delete(e.code)); addEventListener('blur', () => KEYS.clear());
+const walk = { on: false, yaw: 0, pitch: 0, eye: 1.6, fy: 0, vy: 0, ground: true };   // fy: 발 높이, vy: 위아래 속도(점프·떨어짐)
+/* 1214 사용자 '걷기 모드에서 물체 위로 올라가게': 발밑 바닥 = 땅과 건물·구조물(places) 가운데 발보다 STEP 이하로 높은 가장 위 면.
+   그보다 높은 면(벽·기둥)은 막고, 바닥이 꺼지면 떨어짐. 점프(Space)로 더 높은 것 위에도 올라감. 반투명(철망 펜스 등)은 바닥으로 안 씀 */
+const STEP_UP = .6, REACH = 1.45, fl = { list: null, grid: null, ray: new THREE.Raycaster(), dn: new THREE.Vector3(0, -1, 0), o: new THREE.Vector3(), d: new THREE.Vector3() };
+/* 1214 사용자 '걷는 엔진 벽 뚫리지 않게, 맵 모든 공간 최적화, 점프로 벽 넘거나 위에 섰을 때 안 떨어지게':
+   ① places 메시를 8 m 격자에 나눠 담아 발밑·앞만 검사(전체 순회 X)
+   ② 아래로 쏘는 바닥 광선 + 무릎·가슴·머리 높이 수평 광선(몸 가운데·양 어깨)으로 벽을 막음 — 벽 속에서 시작해 윗면을 못 맞히던 구멍(키보다 높은 벽 통과)을 없앰. 유리도 막음
+   ③ 공중에서는 손이 닿는 높이(발+1.45 m)까지 턱을 잡고 올라섬(맨틀), 점프 높이 약 2.3 m → 3.8 m 미로 담 위에도 올라서고 그 위에서 그대로 섬 */
+const CELL = 8, ck = (i, j) => i * 100003 + j;
+function floorList() { const L = []; fl.wet = []; if (!places) return L; places.group.updateMatrixWorld(true);
+  places.group.traverse(o => { if (!o.isMesh || !o.visible) return; if (o.name && o.name.startsWith('물 ')) fl.wet.push({ o, b: new THREE.Box3().setFromObject(o) }); const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m || m.visible === false || m === places.waterMat) return; if (o.name === '바닥 풀포기' || m.alphaTest > 0) return;   /* 1214: 풀포기·잎 카드(알파 컷)는 몸을 막지 않음 — 지도 전체에서 걸음이 풀에 걸리던 원인 */ const b = new THREE.Box3().setFromObject(o); if (b.isEmpty()) return;
+    const sx = b.max.x - b.min.x, sy = b.max.y - b.min.y, sz = b.max.z - b.min.z; if (sy < .02 && m.transparent) return;   // 수면 같은 얇은 반투명 판은 빼기
+    L.push({ o, b, see: !!m.transparent, wall: sy > .25 || Math.max(sx, sz) < 3 }); }); return L; }
+function buildGrid() { fl.list = floorList(); fl.grid = new Map(); fl.list.forEach((e, k) => { const b = e.b; for (let i = Math.floor(b.min.x / CELL); i <= Math.floor(b.max.x / CELL); i++) for (let j = Math.floor(b.min.z / CELL); j <= Math.floor(b.max.z / CELL); j++) { const key = ck(i, j); let a = fl.grid.get(key); if (!a) fl.grid.set(key, a = []); a.push(k); } }); }
+function near(x0, z0, x1, z1) { if (!fl.grid) buildGrid(); const out = new Set(); for (let i = Math.floor((Math.min(x0, x1) - .5) / CELL); i <= Math.floor((Math.max(x0, x1) + .5) / CELL); i++) for (let j = Math.floor((Math.min(z0, z1) - .5) / CELL); j <= Math.floor((Math.max(z0, z1) + .5) / CELL); j++) { const a = fl.grid.get(ck(i, j)); if (a) for (const k of a) out.add(k); } return [...out].map(k => fl.list[k]); }
+function floorAt(x, z, top) { const y = heightAt(x, z); if (!places || !places.group.visible) return y;
+  const c = []; for (const e of near(x, z, x, z)) { if (e.see) continue; const b = e.b; if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z && b.min.y <= top && b.max.y >= y) c.push(e.o); }
+  if (!c.length || top <= y) return y; fl.o.set(x, top, z); fl.ray.set(fl.o, fl.dn); fl.ray.far = top - y + .01; const h = fl.ray.intersectObjects(c, false)[0]; return h ? Math.max(y, h.point.y) : y; }
+/* 1214 밤샘 점검: 실내(위버 카페·화장실)에서 점프하면 천장 판을 뚫고 그 위에 올라섬 — 아래로만 쏘던 바닥 광선이 머리 위 판 윗면을 '턱'으로 잡았음.
+   위로 쏘는 광선으로 아래를 향한 면(천장 밑면)을 찾아 ① 점프 때 머리를 막고 ② 바닥·턱 찾는 높이를 천장 밑까지로 자름 */
+const UP = new THREE.Vector3(0, 1, 0);
+function ceilAt(x, z, from, to) { if (window.__noCeil || !places || !places.group.visible || to <= from) return Infinity; /* __noCeil: 점검용 A/B */ const c = []; for (const e of near(x, z, x, z)) { if (e.see) continue; const b = e.b; if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z && b.min.y <= to && b.max.y >= from) c.push(e.o); }
+  if (!c.length) return Infinity; fl.o.set(x, from, z); fl.ray.set(fl.o, UP); fl.ray.far = to - from; for (const q of fl.ray.intersectObjects(c, false)) { if (!q.face) continue; fl.n = (fl.n || new THREE.Vector3()).copy(q.face.normal).transformDirection(q.object.matrixWorld); if (fl.n.y < -.3) return q.point.y; } return Infinity; }
+/* 담 기와 처마·띠 가장자리처럼 한쪽이 트인 내민 면은 천장이 아님(밑에서 처마 끝을 잡고 담을 넘어야 함) → 0.6 m 둘레 네 점도 모두 덮여 있을 때만 천장 */
+function roofAt(x, z, from, to) { const y = ceilAt(x, z, from, to); if (y === Infinity) return y; for (const [dx, dz] of [[.6, 0], [-.6, 0], [0, .6], [0, -.6]]) if (ceilAt(x + dx, z + dz, from, to) === Infinity) return Infinity; return y; }
+const capTop = (x, z, top) => Math.min(top, roofAt(x, z, walk.fy + .25, top) - .01);
+/* 1214: 연못·물길 — 수면이 발밑 땅보다 0.45 m 넘게 높으면(깊은 물) 걸어 들어가지 않음. 얕은 여울·징검돌은 그대로 */
+function waterAt(x, z) { if (!fl.grid) buildGrid(); let w = -1e9; for (const e of fl.wet || []) { const b = e.b; if (x < b.min.x || x > b.max.x || z < b.min.z || z > b.max.z) continue; fl.o.set(x, b.max.y + 1, z); fl.ray.set(fl.o, fl.dn); fl.ray.far = b.max.y - b.min.y + 2; const h = fl.ray.intersectObject(e.o, false)[0]; if (h) w = Math.max(w, h.point.y); } return w; }
+const BODY = .3;
+function wallHit(x0, z0, x1, z1, lo) { if (!places || !places.group.visible) return false; const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz); if (L < 1e-5) return false;
+  const ux = dx / L, uz = dz / L, ylo = walk.fy + lo, yhi = walk.fy + 1.75, c = [];
+  for (const e of near(x0, z0, x1, z1)) { const b = e.b; if (b.max.y < ylo || b.min.y > yhi) continue; if (b.min.x > Math.max(x0, x1) + BODY + .3 || b.max.x < Math.min(x0, x1) - BODY - .3 || b.min.z > Math.max(z0, z1) + BODY + .3 || b.max.z < Math.min(z0, z1) - BODY - .3) continue; c.push(e.o); }
+  if (!c.length) return false; fl.d.set(ux, 0, uz); fl.ray.far = L + BODY;
+  for (const hy of [lo + .02, Math.max(lo + .3, 1.0), 1.7]) { if (hy < lo) continue; for (const sd of [0, -BODY + .02, BODY - .02]) {   /* 검토 1214: 옆 광선 ±.2 < 몸 반지름 .3 → 모서리에 파고듦 */  fl.o.set(x0 - uz * sd, walk.fy + hy, z0 + ux * sd); fl.ray.set(fl.o, fl.d); const h = fl.ray.intersectObjects(c, false); for (const q of h) { if (q.face) { fl.n = (fl.n || new THREE.Vector3()).copy(q.face.normal).transformDirection(q.object.matrixWorld); if (Math.abs(fl.n.y) > .75) continue; } return true; /* 비스듬히 스친 바닥·천장 면은 벽이 아님 */ } } }
+  return false; }
+window.__walk = { walk, floorAt: (...q) => floorAt(...q), toggle: o => walkToggle(o), get B() { return places?.barriers; }, step: () => moveStep() };   // 점검용
+const segD = (px, pz, b) => { const vx = b.bx - b.ax, vz = b.bz - b.az, L2 = vx * vx + vz * vz || 1e-9, t = Math.max(0, Math.min(1, ((px - b.ax) * vx + (pz - b.az) * vz) / L2)); return Math.hypot(px - b.ax - vx * t, pz - b.az - vz * t); };
+const cross = (ax, az, bx, bz, b) => { const d = (p, q, r, s2, u, v) => (r - p) * (v - q) - (s2 - q) * (u - p); const d1 = d(ax, az, bx, bz, b.ax, b.az), d2 = d(ax, az, bx, bz, b.bx, b.bz), d3 = d(b.ax, b.az, b.bx, b.bz, ax, az), d4 = d(b.ax, b.az, b.bx, b.bz, bx, bz); return d1 * d2 < 0 && d3 * d4 < 0; };
+/* 난간·펜스(places.barriers): 몸 반지름 0.25 m 안으로 다가가거나 선을 넘는 걸음은 막음(발~머리 높이와 겹치는 난간만) */
+const fenced = (x0, z0, x, z) => { const B = places?.barriers; if (!B || !places.group.visible) return false; const lo = walk.fy + .2, hi = walk.fy + 1.6;
+  for (const b of B) { if (b.y1 < lo || b.y0 > hi) continue; if (Math.min(b.ax, b.bx) > Math.max(x0, x) + .3 || Math.max(b.ax, b.bx) < Math.min(x0, x) - .3 || Math.min(b.az, b.bz) > Math.max(z0, z) + .3 || Math.max(b.az, b.bz) < Math.min(z0, z) - .3) continue;
+    if (cross(x0, z0, x, z, b)) return true; const dn = segD(x, z, b); if (dn < .25 && dn < segD(x0, z0, b)) return true; } return false; };
+const canStand = (x, z) => { const x0 = CAM.position.x, z0 = CAM.position.z, reach = walk.ground ? STEP_UP : REACH; if (fenced(x0, z0, x, z)) return false; if (wallHit(x0, z0, x, z, reach + .02)) return false; const f = floorAt(x, z, capTop(x, z, walk.fy + reach + .03)); if (f > walk.fy + reach + .01) return false; if (waterAt(x, z) > f + .45) return false; if (!walk.ground && f > walk.fy + .05) { walk.fy = f; walk.vy = Math.min(walk.vy, 0); } return true; };   // 앞을 막는 벽이 없고 발 닿는 곳이 손 닿는 높이 이하면 감(공중이면 턱 위로 올라섬)   // 머리 높이까지 막는 것이 없으면 갈 수 있음
+function walkPhys(dt) { const x = CAM.position.x, z = CAM.position.z, f = floorAt(x, z, capTop(x, z, walk.fy + STEP_UP));
+  if (walk.vy <= 0 && walk.fy - f < .35) { walk.fy = f; walk.vy = 0; walk.ground = true; }   // 계단·턱은 붙어서 오르내림
+  else { walk.ground = false; walk.vy -= 18 * dt; const ny = walk.fy + walk.vy * dt;
+    if (walk.vy > 0) { const cy = roofAt(x, z, walk.fy + .25, ny + 1.8); if (cy < ny + 1.8) { walk.fy = Math.max(walk.fy, cy - 1.8); walk.vy = 0; } else walk.fy = ny; } else walk.fy = ny;   // 사방이 덮인 천장에 머리가 닿으면 멈춤(처마·띠 끝 0.6 m 안은 턱 잡기로 넘어감)
+    if (walk.fy <= f) { walk.fy = f; walk.vy = 0; walk.ground = true; } } }
+function walkToggle(on = !walk.on) {
+  if (on === walk.on) return; walk.on = on; document.getElementById('walkBtn').classList.toggle('on', on);
+  if (on) { if (drone?.on) droneToggle(false); const t = CTL.target; fl.list = null; fl.grid = null; walk.fy = heightAt(t.x, t.z); walk.vy = 0; CAM.position.set(t.x, walk.fy + walk.eye, t.z); fl.grid = null; const d = new THREE.Vector3(); CAM.getWorldDirection(d); walk.yaw = Math.atan2(-d.x, -d.z); walk.pitch = 0; CAM.fov = 60; CAM.near = .12; CAM.updateProjectionMatrix(); CTL.enabled = false; }   /* 1214: near .3 = 몸 반지름이라 모서리에서 벽 속이 비침 → 걷기 때 .12 */
+  else { if (document.pointerLockElement) document.exitPointerLock(); const d = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw)); CAM.position.y += 25; CAM.position.addScaledVector(d, -25); CTL.target.set(CAM.position.x + d.x * 25, heightAt(CAM.position.x + d.x * 25, CAM.position.z + d.z * 25) + 1.5, CAM.position.z + d.z * 25); CAM.fov = 40; CAM.near = .3; CAM.updateProjectionMatrix(); CTL.enabled = true; CTL.update(); }
+}
+document.getElementById('walkBtn').onclick = () => walkToggle();
+cv.addEventListener('click', () => { if (walk.on && !document.pointerLockElement) try { cv.requestPointerLock?.()?.catch?.(() => {}); } catch (e) {} });   // 미리보기 창 등 잠금이 막힌 곳은 드래그로
+let dragLook = null;   // 포인터 잠금이 안 되는 환경: 드래그로 둘러보기
+cv.addEventListener('pointerdown', e => { if (walk.on && !document.pointerLockElement) dragLook = [e.clientX, e.clientY]; });
+addEventListener('pointerup', () => dragLook = null);
+addEventListener('pointermove', e => { if (!walk.on) return; let dx, dy; if (document.pointerLockElement === cv) { dx = e.movementX; dy = e.movementY; } else if (dragLook) { dx = e.clientX - dragLook[0]; dy = e.clientY - dragLook[1]; dragLook = [e.clientX, e.clientY]; } else return;
+  walk.yaw -= dx * .0025; walk.pitch = Math.max(-1.3, Math.min(1.3, walk.pitch - dy * .0025)); });
+// 더블클릭: 땅을 찍은 자리로 부드럽게 이동(걷기 모드면 그 자리에 섬)
+const rayc = new THREE.Raycaster(), flyTo = { on: false };
+cv.addEventListener('dblclick', e => {
+  const r = cv.getBoundingClientRect(); rayc.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), CAM);
+  const h = (walk.on && places ? rayc.intersectObjects([terrain, places.group], true).filter(q => !(Array.isArray(q.object.material) ? q.object.material[0] : q.object.material)?.transparent)[0] : rayc.intersectObject(terrain, false)[0]); if (!h) return; const p = h.point;
+  if (walk.on) { walk.fy = Math.max(p.y, heightAt(p.x, p.z)); walk.vy = 0; CAM.position.set(p.x, walk.fy + walk.eye, p.z); return; }   // 걷기: 찍은 지붕·데크 위에도 섬
+  if (drone?.on) droneToggle(false);
+  const off = CAM.position.clone().sub(CTL.target), dist = Math.min(off.length(), Math.max(35, off.length() * .55)); off.setLength(dist);
+  Object.assign(flyTo, { on: true, t: 0, t0: CTL.target.clone(), t1: p.clone().setY(p.y + 1.5), c0: CAM.position.clone(), c1: p.clone().setY(p.y + 1.5).add(off) });
+});
+const fwd = new THREE.Vector3(), right = new THREE.Vector3(), mv = new THREE.Vector3(); let lastT = performance.now();
+function moveStep() {
+  const now = performance.now(), dt = Math.min(.05, Math.max(0, (now - lastT) / 1000)); lastT = now;   // 1214 점검: 시계가 뒤로 가면(탭 전환·가짜 시간) 음수 dt 로 순간이동 → 0 으로 막음
+  if (flyTo.on) { flyTo.t = Math.min(1, flyTo.t + dt / .9); const k = flyTo.t * flyTo.t * (3 - 2 * flyTo.t); CTL.target.lerpVectors(flyTo.t0, flyTo.t1, k); CAM.position.lerpVectors(flyTo.c0, flyTo.c1, k); if (flyTo.t >= 1) flyTo.on = false; }
+  if (!KEYS.size) { if (walk.on) { walkPhys(dt); walkPose(); } return; }
+  if (walk.on) fwd.set(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw)); else { CAM.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); }
+  right.set(-fwd.z, 0, fwd.x); mv.set(0, 0, 0);
+  const k = c => KEYS.has(c) ? 1 : 0;
+  mv.addScaledVector(fwd, k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown')).addScaledVector(right, k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'));
+  if (mv.lengthSq()) mv.normalize();
+  const sp = walk.on ? (shiftDown ? 22 : 7) : Math.max(6, CAM.position.distanceTo(CTL.target) * .6) * (shiftDown ? 3 : 1);
+  mv.multiplyScalar(sp * dt); mv.y = (k('KeyE') - k('KeyQ')) * sp * dt * (walk.on ? 0 : .7);
+  if (walk.on) { const x0 = CAM.position.x, z0 = CAM.position.z;   // 막히면 축 하나씩 미끄러짐
+    if (canStand(x0 + mv.x, z0 + mv.z)) CAM.position.set(x0 + mv.x, CAM.position.y, z0 + mv.z); else if (canStand(x0 + mv.x, z0)) CAM.position.x += mv.x; else if (canStand(x0, z0 + mv.z)) CAM.position.z += mv.z;
+    walkPhys(dt); walkPose(); }
+  else { flyTo.on = false; CAM.position.add(mv); CTL.target.add(mv); const g = heightAt(CTL.target.x, CTL.target.z); if (mv.y === 0) CTL.target.y += (g + 1.5 - CTL.target.y) * Math.min(1, dt * 3); }   // 기준점은 땅을 따라감
+}
+let shiftDown = false; addEventListener('keydown', e => { if (e.key === 'Shift') shiftDown = true; }); addEventListener('keyup', e => { if (e.key === 'Shift') shiftDown = false; }); addEventListener('blur', () => shiftDown = false);
+function walkPose() { CAM.position.y = walk.fy + walk.eye; CAM.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); }
+// keep the camera above the ground
+function frame() {
+  moveStep();
+  if (drone && drone.on) { const now = performance.now(), dt = Math.min(.1, (now - drone.last) / 1000); drone.last = now; drone.u = (drone.u + dt * drone.speed / drone.len) % 1; droneAt(drone.u); } else if (!walk.on) CTL.update();
+  if (forest) forest.update();
+  const g = heightAt(CAM.position.x, CAM.position.z) + 1.2; if (CAM.position.y < g) CAM.position.y = g;
+  R.render(S, CAM); requestAnimationFrame(frame);
+}
+try { PINS = (await (await fetch('pins.json', { cache: 'no-store' })).json()).pins || []; } catch (e) {}
+await setSky('clear');
+
+{ // 장소 모델: 영상·지도·핀으로 만든 건축·정원. 바닥 재질(모래 마당 등)은 마스크에 칠함
+  const mc = U.uMask.value.image, mg = mc.getContext('2d');
+  const zg = ZONECV.getContext('2d'); const paint = (fn, conc = false) => { mg.save(); mg.setTransform(1 / MPP, 0, 0, 1 / MPP, -BB.x0 / MPP, -BB.z0 / MPP); fn(mg); mg.restore(); U.uMask.value.needsUpdate = true;
+    zg.save(); zg.setTransform(1 / MPP, 0, 0, 1 / MPP, -BB.x0 / MPP, -BB.z0 / MPP); zg.globalCompositeOperation = conc ? 'source-over' : 'destination-out'; if (conc) { zg.fillStyle = zg.strokeStyle = '#fff'; zg.__conc = true; } fn(zg); zg.__conc = false; zg.restore(); U.uZone.value.needsUpdate = true; };   /* conc=true: 콘크리트 길 마감으로 칠함(구역 흰색) */   // 직접 칠한 마사토·모래 자리는 콘크리트 길에서 뺌
+  let waterCand = null; try { waterCand = await (await fetch('water-candidates.json', { cache: 'no-store' })).json(); } catch (e) {}
+  // 꺼진 마당(여정 등): 반지름 r 안의 지형 꼭짓점을 y 까지 내림
+  const level = L => { L = { f: 6, kind: 'flat', round: false, ang: 0, ...L }; if (L.poly) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; L.poly.forEach(p => { a = Math.min(a, p[0]); b = Math.min(b, p[1]); c = Math.max(c, p[0]); d = Math.max(d, p[1]); }); L.bb = [a, b, c, d]; } LEVELS.push(L); };
+  const dig = (x, z, r, y) => level({ x, z, hw: r, hd: r, round: true, y, f: 2, kind: 'min' });
+  places = buildPlaces({ S, R, heightAt, pins: PINS, paint, toM, waterCand, env: sky.env, dig, level }); waterEnv();
+  addPathLevels(true);
+  { const p = tg.attributes.position; for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k); if (LEVELS.some(L => levelShape(L, x, z) < L.f)) p.setY(k, heightAt(x, z)); } p.needsUpdate = true; tg.computeVertexNormals(); tg.computeBoundingSphere(); }
+  { // 1213 영원(PATH) 문양: SPACE 2026.7 '영원' 사진·도면(reference/web/path) — 길을 가로 띠(프리캐스트 프레임)로 구간을 끊고, 구간마다 돌 도형 하나를 길 중심선 위에 박음
+    const pa = tg.attributes.position, GX = NX, GZ = NZ;
+    const meshH = (x, z) => { const fi = (x - X0) / STEP, fj = (z - Z0) / STEP, i = Math.max(0, Math.min(GX - 2, Math.floor(fi))), j = Math.max(0, Math.min(GZ - 2, Math.floor(fj))), fx = fi - i, fz = fj - j;
+      const Y = (ii, jj) => pa.getY(jj * GX + ii), A = Y(i, j), B = Y(i + 1, j), C = Y(i, j + 1), D = Y(i + 1, j + 1);
+      return fx + fz <= 1 ? A + (B - A) * fx + (C - A) * fz : D + (C - D) * (1 - fx) + (B - D) * (1 - fz); };
+    // 문양 16종(사진 6장 + 60구간 도면 + 컬러 스케치에서 읽은 형태): 흰 대리석·녹색·적색·회색 화강석, 줄눈은 짙은 회색
+    const AT = document.createElement('canvas'); AT.width = AT.height = 2048; const ac = AT.getContext('2d'), CELL = 512;
+    const ST = { w: '#e6e2da', g: '#6a7a6c', r: '#9c6f62', k: '#9a9791', d: '#55565a', y: '#c9bfa8', b: '#6c7480' };   // 사진은 무채에 가까운 돌색 — 스케치의 원색은 낮춤
+    const poly = (n, r, rot = 0) => Array.from({ length: n }, (_, i) => [Math.cos(rot + i / n * Math.PI * 2) * r, Math.sin(rot + i / n * Math.PI * 2) * r]);
+    const fillP = (pts, col) => { ac.beginPath(); pts.forEach((p, i) => i ? ac.lineTo(p[0], p[1]) : ac.moveTo(p[0], p[1])); ac.closePath(); ac.fillStyle = col; ac.fill(); ac.stroke(); };
+    const circ = (r, col, a0 = 0, a1 = Math.PI * 2) => { ac.beginPath(); if (a1 - a0 < 6.28) ac.moveTo(0, 0); ac.arc(0, 0, r, a0, a1); ac.closePath(); ac.fillStyle = col; ac.fill(); ac.stroke(); };
+    const R0 = 236, MOT = [
+      () => { fillP(poly(6, R0), ST.w); for (let i = 0; i < 6; i++) { ac.save(); ac.rotate(i * Math.PI / 3); ac.beginPath(); ac.ellipse(R0 * .42, 0, R0 * .42, R0 * .16, 0, 0, 7); ac.fillStyle = i % 2 ? ST.g : ST.k; ac.fill(); ac.stroke(); ac.restore(); } },   // 육각 + 여섯 꽃잎(사진 3)
+      () => { const o = poly(8, R0, Math.PI / 8); fillP(o, ST.k); for (let i = 0; i < 8; i++) fillP([[0, 0], o[i], o[(i + 1) % 8]], i % 2 ? ST.w : ST.d); const s = poly(8, R0 * .55, 0); fillP(s, ST.g); },   // 팔각 방사 삼각(사진 2)
+      () => { const o = poly(10, R0, 0), m = poly(10, R0 * .62, 0); for (let i = 0; i < 10; i++) fillP([o[i], o[(i + 1) % 10], m[(i + 1) % 10], m[i]], i % 2 ? ST.w : ST.k); for (let i = 0; i < 10; i++) fillP([[0, 0], m[i], m[(i + 1) % 10]], i % 2 ? ST.g : ST.w); },   // 십각 고리(사진 5)
+      () => { circ(R0, ST.d, Math.PI / 2, Math.PI * 1.5); circ(R0, ST.k, -Math.PI / 2, Math.PI / 2); circ(R0 * .5, ST.w); },   // 두 톤 원(사진 1)
+      () => { const o = poly(12, R0, 0); fillP(o, ST.w); for (let i = 0; i < 12; i++) { ac.save(); ac.rotate(i * Math.PI / 6); ac.beginPath(); ac.moveTo(0, 0); ac.quadraticCurveTo(R0 * .5, R0 * .2, R0 * .92, 0); ac.quadraticCurveTo(R0 * .5, -R0 * .2, 0, 0); ac.fillStyle = i % 2 ? ST.r : ST.k; ac.fill(); ac.stroke(); ac.restore(); } },   // 십이각 곡선 꽃잎(사진 6)
+      () => { fillP(poly(6, R0, Math.PI / 6), ST.w); const c = R0 * .26; for (let q = -2; q <= 2; q++) for (let r = -2; r <= 2; r++) { const x = c * 1.73 * (q + r / 2), y = c * 1.5 * r; if (Math.hypot(x, y) > R0 * .8) continue; ac.save(); ac.translate(x, y); for (let f = 0; f < 3; f++) { ac.save(); ac.rotate(f * Math.PI * 2 / 3); fillP([[0, 0], [c * .87, -c * .5], [c * .87, c * .5], [0, c]], [ST.b, ST.w, ST.r][f]); ac.restore(); } ac.restore(); } },   // 육각 + 구르는 상자(컬러 스케치)
+      () => { fillP(poly(6, R0, 0), ST.w); for (let q = -3; q <= 3; q++) for (let r = -3; r <= 3; r++) { const x = 70 * (q + (r % 2) / 2), y = 62 * r; if (Math.hypot(x, y) > R0 * .78) continue; ac.save(); ac.translate(x, y); fillP(poly(8, 30, Math.PI / 8), (q + r) % 2 ? ST.r : ST.y); ac.restore(); } },   // 육각 + 팔각 타일(컬러 스케치)
+      () => { const t = poly(3, R0, -Math.PI / 2); fillP(t, ST.r); for (let i = 0; i < 3; i++) fillP([[0, 0], t[i], [(t[i][0] + t[(i + 1) % 3][0]) / 2, (t[i][1] + t[(i + 1) % 3][1]) / 2]], i % 2 ? ST.y : ST.w); },   // 삼각(컬러 스케치)
+      () => { circ(R0, ST.w); for (let i = 0; i < 16; i++) circ(R0 * .92, i % 2 ? ST.g : ST.w, i / 16 * 6.283, (i + 1) / 16 * 6.283); circ(R0 * .2, ST.d); },   // 방사 원
+      () => { fillP(poly(4, R0, Math.PI / 4), ST.k); const n = 5, c = R0 * 1.41 / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { ac.save(); ac.rotate(Math.PI / 4); ac.beginPath(); ac.rect(-R0 * .707 + i * c, -R0 * .707 + j * c, c, c); ac.fillStyle = (i + j) % 2 ? ST.w : ST.d; ac.fill(); ac.stroke(); ac.restore(); } },   // 마름모 체크(도면)
+      () => { circ(R0, ST.k); circ(R0 * .78, ST.w); circ(R0 * .56, ST.r); circ(R0 * .34, ST.w); circ(R0 * .12, ST.d); },   // 동심원
+      () => { const o = poly(5, R0, -Math.PI / 2), i5 = poly(5, R0 * .38, Math.PI / 2); fillP(o, ST.w); const st = []; for (let i = 0; i < 5; i++) { st.push(o[i]); st.push(i5[(i + 3) % 5]); } fillP(st, ST.g); },   // 오각 별
+      () => { ac.save(); ac.beginPath(); ac.rect(-R0 * .72, -R0 * .72, R0 * 1.44, R0 * 1.44); ac.fillStyle = ST.w; ac.fill(); ac.stroke(); ac.clip(); for (let k = -8; k <= 8; k += 2) { ac.beginPath(); ac.moveTo(k * 40 - 300, -300); ac.lineTo(k * 40 - 260, -300); ac.lineTo(k * 40 + 340, 300); ac.lineTo(k * 40 + 300, 300); ac.closePath(); ac.fillStyle = ST.d; ac.fill(); } ac.restore(); },   // 사선 줄무늬 네모(도면)
+      () => { const o = poly(8, R0, Math.PI / 8); fillP(o, ST.r); fillP(poly(4, R0 * .66, Math.PI / 4), ST.w); fillP(poly(4, R0 * .66, 0), ST.k); circ(R0 * .2, ST.w); },   // 팔각 + 겹친 네모
+      () => { const t = poly(3, R0, -Math.PI / 2), m = i => [(t[i][0] + t[(i + 1) % 3][0]) / 2, (t[i][1] + t[(i + 1) % 3][1]) / 2]; fillP(t, ST.d); fillP([m(0), m(1), m(2)], ST.w); },   // 쪼갠 삼각(도면)
+      () => { circ(R0 * .7, ST.d); circ(R0 * .6, '#6b6c6e'); ac.strokeStyle = '#3a3b3d'; for (let k = -4; k <= 4; k++) { ac.beginPath(); ac.moveTo(k * 26, -R0 * .55); ac.lineTo(k * 26, R0 * .55); ac.stroke(); } ac.strokeStyle = '#2e2f31'; },   // 둥근 맨홀 뚜껑(사진 1·2·4)
+    ];
+    ac.clearRect(0, 0, 2048, 2048); ac.lineWidth = 5; ac.strokeStyle = '#2e2f31'; ac.lineJoin = 'round';
+    MOT.forEach((f, i) => { ac.save(); ac.translate((i % 4) * CELL + CELL / 2, Math.floor(i / 4) * CELL + CELL / 2); f(); ac.restore(); ac.strokeStyle = '#2e2f31'; });
+    { const id = ac.getImageData(0, 0, 2048, 2048), d = id.data; let sd = 99; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;   // 돌 입자: 화강석 점·대리석 결
+      for (let k = 0; k < d.length; k += 4) { if (!d[k + 3]) continue; const n = (rn() - .5) * 34 + (rn() < .04 ? -40 : 0); d[k] = Math.max(0, Math.min(255, d[k] + n)); d[k + 1] = Math.max(0, Math.min(255, d[k + 1] + n)); d[k + 2] = Math.max(0, Math.min(255, d[k + 2] + n)); } ac.putImageData(id, 0, 0); }
+    const atex = new THREE.CanvasTexture(AT); atex.flipY = false; atex.colorSpace = THREE.SRGBColorSpace; atex.anisotropy = 8;
+    const motMat = new THREE.MeshStandardMaterial({ map: atex, alphaTest: .5, roughness: .55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0xd2cdc4, roughness: .7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x3f3b37, roughness: .78, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });   /* 1214 바코드 짙은 띠(검회 현무암) */
+    const mp = [], mu = [], mi = [], bp = [], bi = [], dp = [], di = [];
+    // 땅에 붙는 격자 사각형: 중심 c, 길 방향 t, 반길이 a(길 방향)·b(가로), uv 영역
+    const quad = (P, UV, Ix, cx, cz, tx, tz, a, b, n, off, uv) => { const nx = -tz, nz = tx, v0 = P.length / 3;
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, v = j / n * 2 - 1, x = cx + tx * a * u + nx * b * v, z = cz + tz * a * u + nz * b * v; P.push(x, meshH(x, z) + off, z); if (UV) UV.push(uv[0] + (u * .5 + .5) * uv[2], uv[1] + (v * .5 + .5) * uv[3]); }
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a0 = v0 + j * (n + 1) + i; Ix.push(a0, a0 + n + 1, a0 + 1, a0 + 1, a0 + n + 1, a0 + n + 2); } };
+    let seed = 7, nMot = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const [pi, [w, P0]] of PATHS.entries()) { if (!PATH_BAR.has(pi)) continue;   /* 1214 스케치: 문양·띠는 여정(바코드) 고리에만 — 돌길은 박석만 */
+      // 캔버스에 그린 것과 같은 곡선(중점 이차곡선)으로 촘촘히
+      const pts = [P0[0]]; for (let i = 1; i < P0.length - 1; i++) { const s0 = pts[pts.length - 1], c = P0[i], e = i < P0.length - 2 ? [(P0[i][0] + P0[i + 1][0]) / 2, (P0[i][1] + P0[i + 1][1]) / 2] : P0[i + 1]; for (let k = 1; k <= 12; k++) { const t = k / 12; pts.push([(1 - t) * (1 - t) * s0[0] + 2 * (1 - t) * t * c[0] + t * t * e[0], (1 - t) * (1 - t) * s0[1] + 2 * (1 - t) * t * c[1] + t * t * e[1]]); } }
+      if (P0.length === 2) pts.push(P0[1]);
+      const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const Ltot = acc[acc.length - 1], at = s => { let i = 1; while (i < acc.length - 1 && acc[i] < s) i++; const f = (s - acc[i - 1]) / ((acc[i] - acc[i - 1]) || 1), x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, z = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f, d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) || 1; return [x, z, (pts[i][0] - pts[i - 1][0]) / d, (pts[i][1] - pts[i - 1][1]) / d]; };
+      const SEC = w >= 4 ? 7.5 : 6.5, nS = Math.max(1, Math.round(Ltot / SEC)), sl = Ltot / nS;
+      const meds = [];
+      for (let k = 0; k < nS; k++) { if (rnd() < .12) continue; const [x, z, tx, tz] = at((k + .5) * sl), id = Math.floor(rnd() * 15), sz = Math.min(w * .42, (w >= 4 ? 1.0 : .8) + rnd() * .25);
+        quad(mp, mu, mi, x, z, tx, tz, sz, sz, 8, .035, [(id % 4) / 4, Math.floor(id / 4) / 4, .25, .25]); nMot++; meds.push([(k + .5) * sl, sz]);
+        if (rnd() < .35 && w >= 3) { const sd = (rnd() < .5 ? 1 : -1) * (w / 2 - .75), mx = x - tz * sd + tx * sl * .3, mz = z + tx * sd + tz * sl * .3; quad(mp, mu, mi, mx, mz, tx, tz, .42, .42, 4, .035, [3 / 4, 3 / 4, .25, .25]); } }   // 가장자리 둥근 맨홀(사진)
+      for (let k = 0; k <= nS; k++) { if ((k === 0 || k === nS) && Ltot > 20) continue; const [x, z, tx, tz] = at(k * sl); quad(bp, null, bi, x, z, tx, tz, .18, w / 2 - .15, 4, .03); }   // 구간 경계 프리캐스트 띠(폭 0.36 m) — 1214 사용자: 스케치 '바코드'는 여정 길 표기일 뿐, 줄무늬를 실제로 깔지 말 것
+    }
+    for (const [P, UV, Ix, m, nm] of [[mp, mu, mi, motMat, '영원 문양'], [bp, null, bi, bandMat, '영원 구간 띠']]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (UV) g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(Ix); g.computeVertexNormals(); const me = new THREE.Mesh(g, m); me.receiveShadow = true; me.name = nm; S.add(me); }
+    console.log('PATH 문양', nMot);
+  }
+  { // 바닥 식재 채우기: 현대정원 윤곽 안, 마스크가 흙(마사토)·화단인 곳만(길·잔디·장소 발자국 제외), 0.9 m 격자
+    const mc2 = U.uMask.value.image, md = mc2.getContext('2d').getImageData(0, 0, mc2.width, mc2.height).data, zd = ZONECV.getContext('2d').getImageData(0, 0, ZONECV.width, ZONECV.height).data;
+    const px = (x, z) => { const i = Math.floor((x - BB.x0) / MPP), j = Math.floor((z - BB.z0) / MPP); return (j * mc2.width + i) * 4; };
+    const L = [], SP = .9; let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const [si, dens] of [[0, 1], [1, .55]]) {   /* 드론 점검 2차: 한국정원 맨흙도 낮은 밀도로 */
+    let a = 1e9, b = 1e9, c2 = -1e9, d2 = -1e9; SIL[si].forEach(p => { a = Math.min(a, p[0]); b = Math.min(b, p[1]); c2 = Math.max(c2, p[0]); d2 = Math.max(d2, p[1]); });
+    const hh = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); }, sm = t => t * t * (3 - 2 * t);
+    const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z), fx = sm(x - i), fz = sm(z - j); return (hh(i, j) * (1 - fx) + hh(i + 1, j) * fx) * (1 - fz) + (hh(i, j + 1) * (1 - fx) + hh(i + 1, j + 1) * fx) * fz; };
+    for (let z = b; z < d2; z += SP) for (let x = a; x < c2; x += SP) { const xx = x + (rnd() - .5) * SP, zz = z + (rnd() - .5) * SP;
+      if (!pip([xx, zz], SIL[si])) continue; const k = px(xx, zz), R0 = md[k] / 255, G0 = md[k + 1] / 255, B0 = md[k + 2] / 255;
+      if (zd[k] > 60 || B0 > .3 || R0 > .45) continue;   // 길·화강석·잔디
+      const soil = G0 > .75, bed = G0 > .38 && G0 <= .75; if (!soil && !bed) continue;
+      if (places.clear.some(cc => Math.hypot(xx - cc.x, zz - cc.z) < cc.r * .8)) continue;
+      if (places.nofill.some(P => pip([xx, zz], P))) continue;
+      // 드리프트: 7 m 셀 값 노이즈로 밀도·종류·색을 덩어리지게(땡땡이처럼 고르게 뿌리지 않음)
+      const nA = vn(xx / 7, zz / 7), nB = vn(xx / 5 + 31, zz / 5 + 17), nC = vn(xx / 9 + 71, zz / 9 + 5);
+      const pr = ((bed ? .65 : .45) + .55 * nA) * dens; if (rnd() > pr) continue;
+      L.push({ x: xx, y: heightAt(xx, zz), z: zz, t: nB > (bed ? .32 : .45) ? 1 : 0, c: Math.floor(nC * 5.999) });
+      if (nA > .62 && rnd() < .012) places.extraTrees.push({ x: xx, z: zz, k: [2, 3, 4, 1][Math.floor(rnd() * 4)], s: .45 + rnd() * .25 }); } }   // 드론 점검: 숲 경계가 칼같음 → 식재 덩어리 속에 4–8 m 나무 몇 그루
+    for (const p of L) if (p.t === 1) places.extraTrees.push({ x: p.x, z: p.z, k: 6 + (p.c & 1), s: .48 + ((p.x * 13.7 + p.z * 7.1) % 1 + 1) % 1 * .32 });   // 관목은 잎 달린 3D 관목 모델로(공 모양은 바위처럼 보였음)
+    { const T0 = []; for (const p of L) if (p.t === 0) for (let n = 0; n < 3; n++) { const x = p.x + (n ? (rnd() - .5) * .8 : 0), z = p.z + (n ? (rnd() - .5) * .8 : 0); T0.push({ x, z, y: heightAt(x, z), t: 0, c: p.c }); }   /* 풀포기는 3포기씩 무리로 */
+      places.fill(T0); }
+  }
+  console.log('[places]\n' + places.log.join('\n'));
+}
+{ // 나무·숲: 지도 마스크와 핀 위치로 심고, 맑은 하늘 빛으로 먼 나무 그림을 구움
+  const mc = U.uMask.value.image, mask = mc.getContext('2d').getImageData(0, 0, mc.width, mc.height);
+  let trees = placeTrees({ T, heightAt, mask, BB, MPP, pins: PINS, sil: SIL, pip });
+  trees = trees.filter(t => !places.clear.some(c => Math.hypot(t.x - c.x, t.z - c.z) < c.r + (t.k <= 5 ? 2.5 : 0)));
+  trees = trees.filter(t => !(places.notree || []).some(c => Math.hypot(t.x - c.x, t.z - c.z) < c.r));   /* 1214: 관목·풀은 두고 나무만 빼는 자리(위버 둘레 등) */   /* 수관이 건물을 덮지 않게 큰 나무는 2.5 m 더 */
+  { const t0 = performance.now(), n0 = trees.length;   /* 1214 투어(k2b): 한옥 담 바로 옆 소나무 줄기가 담을 뚫고 지나감 → 줄기가 건물·담 위(또는 큰 나무는 1 m 안에 1.5 m 넘는 담)면 뺌. 걷기 엔진 격자(floorAt) 재사용 */
+    const onStruct = (x, z, y, lim) => floorAt(x, z, y + 8) > y + lim;
+    trees = trees.filter(t => { const y = t.y ?? heightAt(t.x, t.z); if (onStruct(t.x, t.z, y, .3)) return false; if (t.k <= 5) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (onStruct(t.x + dx, t.z + dz, heightAt(t.x + dx, t.z + dz), 1.5)) return false; return true; });
+    console.log('[trees] 구조물 위·담 곁 나무 뺌', n0 - trees.length, '/', n0, (performance.now() - t0).toFixed(0) + 'ms'); }
+  for (const e of places.extraTrees) if (!(places.notree || []).some(c => Math.hypot(e.x - c.x, e.z - c.z) < c.r)) trees.push({ x: e.x, z: e.z, y: heightAt(e.x, e.z), k: e.k, s: e.s, r: e.x * 7.3 % 6.28 });
+  forest = createForest({ R, S, CAM, env: sky.env, trees, fog: S.fog });
+  forest.update(); places.refresh();
+}
+document.querySelectorAll('#bldBtns button').forEach(b => b.onclick = () => { const v = +b.dataset.b; places.group.visible = v === 1; masses.visible = v === 2; document.querySelectorAll('#bldBtns button').forEach(x => x.classList.toggle('on', x === b)); });
+document.querySelectorAll('#treeBtns button').forEach(b => b.onclick = () => { forest.group.visible = b.dataset.t === '1'; document.querySelectorAll('#treeBtns button').forEach(x => x.classList.toggle('on', x === b)); });
+view(new URLSearchParams(location.search).get('v') || 'c');
+document.getElementById('load').remove();
+frame();
+Object.assign(window, { __S: S, __CAM: CAM, __CTL: CTL, __R: R, __view: view, __heightAt: heightAt, __sun: sun, __setSky: setSky, __U: U, __forest: forest, __places: places });
+</script>
+</body>
+</html>
