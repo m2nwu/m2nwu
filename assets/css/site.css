@@ -524,3 +524,34 @@ figcaption { margin-top: var(--s1); font-size: var(--fs-meta); line-height: 1.35
 
 /* project titles in all caps, everywhere they appear */
 .tile-title, .ix-item .c-title, .cs-title, .t-in, #sheet-title { text-transform: uppercase; }
+
+/* ==========================================================================
+   MOBILE PASS (2026-12-16)
+   Nothing may be wider than its card or the screen: grid tracks are allowed
+   to shrink, long titles wrap, and on phones a card's year sits under its
+   title. Small text links get a 44px touch area without changing the look.
+   ========================================================================== */
+.ix-item { grid-template-columns: minmax(0, 1fr) auto; }
+.ix-item .c-title, .tile-title, .cs-title, .ch-big, .sheet h2, .cs-next .t-in { min-width: 0; overflow-wrap: break-word; }
+.tile-cap > * { min-width: 0; }
+.sh-data { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.sh-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.strip-legend > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+
+@media (max-width: 699px) {
+  /* index: title on its own line, year under it, so two cards always fit side by side */
+  .ix-item { grid-template-columns: minmax(0, 1fr); }
+  .ix-item .c-title { padding-bottom: 0; }
+  .ix-item .c-yr { padding: 4px 4px 2px; }
+
+  /* archive sheet: totals stay on one row at phone widths */
+  .sh-stats > div { padding: var(--s2); }
+  .sh-stats dd { font-size: clamp(22px, 7vw, 28px); }
+
+  /* touch areas: an invisible box around the small links (the underline keeps ::after) */
+  .hd-name::before, .hd-nav a::before, .back::before, .sheet .x::before { content: ""; position: absolute; inset: -14px -8px; }
+  .ft-row > div { gap: 12px; }
+  .ft-row a::before { content: ""; position: absolute; inset: -8px -6px; }
+  .hd-links a { position: relative; }
+  .hd-links a::before { content: ""; position: absolute; inset: -8px; }
+}
