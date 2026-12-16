@@ -198,6 +198,19 @@
 
   /* ------------------------------------------------ hero: paper world film
      Muted loop while in view; reduced motion or data saver keep the poster. Starts at 5s, the world already standing. */
+  /* About: the transparent body-scan turntable (VP9 alpha, or HEVC alpha on Safari), plays while in view */
+  function setupScan() {
+    var v = $('#scan'); if (!v) return;
+    if (reduce.matches) return;
+    v.src = v.getAttribute(SAFARI ? 'data-hevc' : 'data-webm');
+    v.muted = true;
+    var seen = false;
+    var go = function () { var home = $('#view-home'); if (seen && !document.hidden && !(home && home.hidden)) v.play().catch(function () {}); else v.pause(); };
+    new IntersectionObserver(function (es) { seen = es[0].isIntersecting; go(); }, { rootMargin: '200px 0px' }).observe(v);
+    document.addEventListener('visibilitychange', go);
+    window.addEventListener('hashchange', function () { setTimeout(go, 50); });
+  }
+
   function setupWorld() {
     var v = $('#world'); if (!v) return;
     var saveData = !!(navigator.connection && navigator.connection.saveData);
@@ -470,6 +483,7 @@
   initScroll();
   setupClay();
   setupWorld();
+  setupScan();
   var go = function () {
     var hs = $('.open-statement'); if (hs) { splitLines(hs); reveal(hs); }
     route();

@@ -276,10 +276,9 @@ window.WORK = {
             { src: 'diablo-iv/card-3.webp', alt: 'Card: open beta early access random item gift card with a scratch panel', span: 'quarter' },
             { src: 'diablo-iv/card-4.webp', alt: 'Card: the Blizzard wordmark in red on black', span: 'quarter' }
           ] },
-        { label: 'The set', text: 'The 2023 renders of the whole set: two shopping bags, both boxes, the guide book and cards, the standing Baby Dia, and the plush with the wordmark in 3D.',
+        { label: 'The set', text: 'The 2023 render of the whole set: two shopping bags, both boxes, the guide book and cards, the standing Baby Dia, and the plush with the wordmark in 3D.',
           media: [
-            { src: 'diablo-iv/set-2023-a.webp', alt: '2023 render: the two shopping bags, the standing Baby Dia, both boxes, the guide book and two stacks of cards', span: 'half' },
-            { src: 'diablo-iv/set-2023-b.webp', alt: '2023 render: the set with the plush Baby Dia holding his trident and the DIABLO IV wordmark in 3D', span: 'half' }
+            { src: 'diablo-iv/set-2023-cut.webp', alt: '2023 render of the whole set: two shopping bags, the standing Baby Dia, both boxes, the guide book, cards, the plush Baby Dia with his trident and the DIABLO IV wordmark in 3D', span: 'full', alpha: true }
           ] }
       ]
     },

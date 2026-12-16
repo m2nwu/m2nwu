@@ -89,17 +89,8 @@ ul, ol { list-style: none; }
 .skip:focus-visible { transform: none; }
 .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* ---------- The space ---------- */
-.space { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; display: block; pointer-events: none; }
-/* static fallback: no WebGL, or the context was lost */
-html.no-space .space { display: none; }
-html.no-space body {
-  background:
-    radial-gradient(120% 60% at 30% 100%, #161a20 0%, transparent 60%),
-    radial-gradient(90% 50% at 85% 85%, #12161b 0%, transparent 55%),
-    var(--space);
-  background-attachment: fixed;
-}
+/* ---------- Background: one flat ground, no moving surface ---------- */
+body { background: var(--space); }
 
 /* ---------- Grid ---------- */
 .grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: var(--gutter); padding-inline: var(--margin); }
@@ -479,6 +470,12 @@ figcaption { margin-top: var(--s1); font-size: var(--fs-meta); line-height: 1.35
 .ix-item .c-title { padding: var(--s2) 4px 2px; font-size: var(--fs-body); }
 .ix-item .c-yr { padding: 0 4px 2px; color: var(--ink); }
 
+/* about: the body scan turning on the left, the lead beside it */
+.about-scan { grid-column: 1 / 4; grid-row: span 2; align-self: start; margin: var(--s4) 0 0; aspect-ratio: 3 / 4; }
+.about-scan video { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+#about .about-lead { align-self: start; }
+@media (max-width: 1023px) { .about-scan { grid-column: 1 / -1; grid-row: auto; width: min(100%, 420px); justify-self: center; } }
+
 /* about: the lead as one wide card */
 .about-lead { background: var(--card-bg); border-radius: var(--rad); box-shadow: inset 0 0 0 1px var(--card-line); padding: var(--s4) var(--s4) var(--s5); }
 
@@ -488,7 +485,7 @@ figcaption { margin-top: var(--s1); font-size: var(--fs-meta); line-height: 1.35
 .cs-facts dt { color: var(--ink); }
 
 @media (max-width: 1023px) {
-  .tile { grid-column: span 6; grid-row: auto; }
+  .tile { grid-column: 1 / -1; grid-row: auto; }
   .tile.t-big { grid-column: 1 / -1; }
   .tile.t-big .frame { aspect-ratio: var(--ar); }
 }
