@@ -196,6 +196,23 @@
     });
   }
 
+  /* ------------------------------------------------ hero: paper world film
+     Muted loop while in view; reduced motion or data saver keep the poster. Starts at 5s, the world already standing. */
+  function setupWorld() {
+    var v = $('#world'); if (!v) return;
+    var saveData = !!(navigator.connection && navigator.connection.saveData);
+    if (reduce.matches || saveData) return;
+    var big = window.innerWidth > 699 && Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) > 2000;
+    v.addEventListener('loadedmetadata', function () { v.currentTime = 5; }, { once: true });
+    v.src = v.getAttribute(big ? 'data-src-lg' : 'data-src-sm');
+    v.muted = true;
+    var seen = false;
+    var go = function () { var home = $('#view-home'); if (seen && !document.hidden && !(home && home.hidden)) v.play().catch(function () {}); else v.pause(); };
+    new IntersectionObserver(function (es) { seen = es[0].isIntersecting; go(); }, { threshold: 0.05 }).observe(v);
+    document.addEventListener('visibilitychange', go);
+    window.addEventListener('hashchange', function () { setTimeout(go, 50); });
+  }
+
   /* -------------------------------------------------------- home render */
   function tileHTML(p) {
     var t = p.tile;
@@ -453,8 +470,9 @@
   renderHome();
   initScroll();
   setupClay();
+  setupWorld();
   var go = function () {
-    var hs = $('.open-statement'); splitLines(hs); reveal(hs);
+    var hs = $('.open-statement'); if (hs) { splitLines(hs); reveal(hs); }
     route();
     observe(home);
     booted = true;

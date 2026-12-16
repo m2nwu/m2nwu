@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..500&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="assets/css/site.css">
-<link rel="preload" as="image" href="assets/motion/hero/clay-pebbles-loop.webp">
+<link rel="preload" as="image" href="assets/motion/hero/world/hero-world-poster.webp">
 <script>document.documentElement.classList.replace('no-js', 'js');</script>
 </head>
 <body>
@@ -31,18 +31,12 @@
 <main id="main">
   <!-- ================= HOME ================= -->
   <div class="view" id="view-home">
-    <!-- The only light surface on the site: the hero typography with clay objects (assets/motion/hero). -->
-    <section class="open" aria-label="Introduction">
-      <div class="stage grid">
-        <span class="open-mark" aria-hidden="true">*</span>
-        <h1 class="open-statement" data-split data-d="0.15">
-          Brand systems from <span class="pair"><span class="clay" data-o="pebbles" data-pair="color" aria-hidden="true"><span class="spr"></span></span><span class="hot" data-w="color">color,</span></span> <span class="pair"><span class="clay" data-o="letter" data-pair="type" aria-hidden="true"><span class="spr"></span></span><span class="hot" data-w="type">type</span></span> and <span class="pair"><span class="clay" data-o="capsule" data-pair="objects" aria-hidden="true"><span class="spr"></span></span><span class="hot" data-w="objects">3D objects.</span></span>
-        </h1>
-        <span class="float book" data-o="book" aria-hidden="true"><span class="spr"></span></span>
-        <span class="float gem" data-o="gem" aria-hidden="true"><span class="spr"></span></span>
-        <span class="float head" data-o="head" aria-hidden="true"><span class="spr"></span></span>
-        <span class="float medallion" data-o="medallion" aria-hidden="true"><span class="spr"></span></span>
-      </div>
+    <!-- Hero: the paper world film (Blender, Cycles), no type over it. -->
+    <section class="open" aria-labelledby="open-h">
+      <h1 class="vh" id="open-h">Minwoo Hong, brand designer and 3D creative</h1>
+      <video class="open-world" id="world" muted loop playsinline preload="none" aria-hidden="true"
+        poster="assets/motion/hero/world/hero-world-poster.webp"
+        data-src-lg="assets/motion/hero/world/hero-world-2560.mp4" data-src-sm="assets/motion/hero/world/hero-world-1280.mp4"></video>
     </section>
 
     <section class="sec" id="work" aria-labelledby="work-h">
