@@ -294,7 +294,7 @@ window.WORK = {
       tags: ['3D', 'Interactive', 'Sound'],
       note: 'Four interactive 3D scenes, recorded as they play, with sound.',
       stats: [['Likes', '239'], ['Views', '7.2K'], ['Posts', '4']],
-      quote: { text: 'This is amazing', by: 'pocket, verified account' },
+      quote: { img: 'motion/gizmo/gizmo-comment.webp', alt: 'Comment from the verified pocket account: This is amazing. 9 likes.', w: 960, h: 300 },
       live: [{ label: 'madewithpocket.com/m2nwu', href: 'https://madewithpocket.com/m2nwu' }],
       tile: { src: 'motion/gizmo/gizmo-thumb.mp4', poster: 'motion/gizmo/gizmo-thumb-poster.webp' },
       media: [

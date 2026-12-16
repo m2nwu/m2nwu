@@ -515,7 +515,8 @@ figcaption { margin-top: var(--s1); font-size: var(--fs-meta); line-height: 1.35
 .sh-stats { grid-column: 1 / 7; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gutter); margin: 0; }
 .sh-stats > div, .sh-quote, .sh-link { background: var(--card-bg); border-radius: var(--rad); box-shadow: inset 0 0 0 1px var(--card-line); padding: var(--s3); margin: 0; }
 .sh-stats dd { margin: var(--s2) 0 0; font-size: var(--fs-h); line-height: 1; letter-spacing: -.03em; }
-.sh-quote { grid-column: 7 / 13; display: flex; flex-direction: column; justify-content: space-between; gap: var(--s2); }
+.sh-quote { grid-column: 7 / 13; padding: 0 !important; overflow: hidden; background: #141414 !important; display: flex; align-items: center; }
+.sh-quote img { display: block; width: 100%; height: auto; }
 .sh-quote p { margin: 0; font-size: var(--fs-h); line-height: 1.04; letter-spacing: -.03em; }
 .sh-quote cite { font-style: normal; color: var(--ink-2); }
 .sh-link { grid-column: 1 / -1; font-size: var(--fs-lead); }

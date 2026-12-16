@@ -337,7 +337,7 @@
     if (!p.stats && !p.quote && !p.live) return '';
     return '<div class="sh-data">' +
       (p.stats ? '<dl class="sh-stats">' + p.stats.map(function (r) { return '<div><dt class="meta">' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
-      (p.quote ? '<blockquote class="sh-quote"><p>\u201C' + esc(p.quote.text) + '\u201D</p><cite class="meta">' + esc(p.quote.by) + '</cite></blockquote>' : '') +
+      (p.quote ? '<figure class="sh-quote"><img src="' + url(p.quote.img) + '" alt="' + esc(p.quote.alt) + '" width="' + p.quote.w + '" height="' + p.quote.h + '" loading="lazy" decoding="async"></figure>' : '') +
       (p.live ? '<p class="sh-link">' + p.live.map(function (l) { return '<a class="ul" href="' + l.href + '" target="_blank" rel="noopener">' + esc(l.label) + ' \u2197</a>'; }).join(' ') + '</p>' : '') +
       '</div>';
   }
