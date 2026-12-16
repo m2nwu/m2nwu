@@ -454,6 +454,15 @@
   }
 
   /* ------------------------------------------------- contact */
+  /* Header name: toggles the contact icons (Instagram, LinkedIn, email). Escape or a click elsewhere closes them. */
+  function setupNameLinks() {
+    var b = $('.hd-name'), box = $('#hd-links'); if (!b || !box) return;
+    var set = function (open) { box.hidden = !open; b.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+    b.addEventListener('click', function (e) { e.stopPropagation(); set(box.hidden); });
+    document.addEventListener('click', function (e) { if (!box.hidden && !e.target.closest('.hd-id')) set(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) { set(false); b.focus(); } });
+  }
+
   function setupContact() {
     if (W.email) {
       $$('[data-mail]').forEach(function (a) { a.href = 'mailto:' + W.email; });
@@ -479,6 +488,7 @@
 
   /* -------------------------------------------------------------- boot */
   setupContact();
+  setupNameLinks();
   renderHome();
   initScroll();
   setupClay();
