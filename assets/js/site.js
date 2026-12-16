@@ -31,7 +31,10 @@
     var style = '--ar:' + ar + ';' + (m.alpha ? 'background:transparent;' : m.bg ? 'background:' + m.bg + ';' : '') + (m.pos ? '--pos:' + m.pos + ';' : '') + (m.z ? '--z:' + m.z + ';' : '') + (m.zo ? '--zo:' + m.zo + ';' : '');
     if (m.cls) cls = (cls ? cls + ' ' : '') + m.cls;
     var inner;
-    if (m.video) {
+    if (m.video && m.sound) {
+      /* with sound: the visitor starts it; native controls, no autoplay */
+      inner = '<video controls playsinline preload="none" src="' + url(m.src) + '" poster="' + url(m.poster) + '" aria-label="' + esc(m.alt) + '"></video>';
+    } else if (m.video) {
       inner = videoTag(m.alpha && m.hevc && SAFARI ? m.hevc : m.src, m.poster, m.alt) +
         '<button class="vbtn meta" type="button" aria-label="Pause: ' + esc(m.alt) + '">Pause</button>';
     } else {
@@ -329,6 +332,15 @@
 
   /* --------------------------------------------------- archive sheet */
   var sheet = $('#sheet'), sheetReturn = null;
+  /* totals, a comment and the account link under an archive sheet's media */
+  function sheetData(p) {
+    if (!p.stats && !p.quote && !p.live) return '';
+    return '<div class="sh-data">' +
+      (p.stats ? '<dl class="sh-stats">' + p.stats.map(function (r) { return '<div><dt class="meta">' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
+      (p.quote ? '<blockquote class="sh-quote"><p>\u201C' + esc(p.quote.text) + '\u201D</p><cite class="meta">' + esc(p.quote.by) + '</cite></blockquote>' : '') +
+      (p.live ? '<p class="sh-link">' + p.live.map(function (l) { return '<a class="ul" href="' + l.href + '" target="_blank" rel="noopener">' + esc(l.label) + ' \u2197</a>'; }).join(' ') + '</p>' : '') +
+      '</div>';
+  }
   function openSheet(p) {
     sheet.style.setProperty('--accent', p.accent);
     sheet.innerHTML = '<div class="sheet-in grid">' +
@@ -337,7 +349,7 @@
       '<h2 id="sheet-title">' + esc(p.title) + '</h2>' +
       '<p class="sub-t">' + esc(p.sub) + '</p>' +
       '<p class="note">' + esc(p.note) + '</p>' +
-      rowsHTML(p.media, p.sub) + '</div>';
+      rowsHTML(p.media, p.sub) + sheetData(p) + '</div>';
     sheetReturn = document.activeElement;
     if (typeof sheet.showModal === 'function') sheet.showModal(); else sheet.setAttribute('open', '');
     sheet.scrollTop = 0;
@@ -471,6 +483,12 @@
       $$('[data-mail]').forEach(function (a) { a.hidden = true; });
     }
   }
+
+  /* only one sound video at a time */
+  document.addEventListener('play', function (e) {
+    if (!e.target.controls) return;
+    $$('video[controls]').forEach(function (v) { if (v !== e.target) v.pause(); });
+  }, true);
 
   /* Video pause/play control (WCAG 2.2.2). */
   document.addEventListener('click', function (e) {

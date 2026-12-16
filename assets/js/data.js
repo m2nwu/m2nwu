@@ -290,6 +290,19 @@ window.WORK = {
   ],
 
   archive: [
+    { slug: 'gizmo', title: 'GIZMO', sub: 'Interactive 3D scenes', line: 'Four playable 3D scenes, recorded with sound.', year: '2026', accent: '#3B4BD8', disc: '3D',
+      tags: ['3D', 'Interactive', 'Sound'],
+      note: 'Four interactive 3D scenes, recorded as they play, with sound.',
+      stats: [['Likes', '239'], ['Views', '7.2K'], ['Posts', '4']],
+      quote: { text: 'This is amazing', by: 'pocket, verified account' },
+      live: [{ label: 'madewithpocket.com/m2nwu', href: 'https://madewithpocket.com/m2nwu' }],
+      tile: { src: 'motion/gizmo/gizmo-thumb.mp4', poster: 'motion/gizmo/gizmo-thumb-poster.webp' },
+      media: [
+        { src: 'motion/gizmo/gizmo-01.mp4', poster: 'motion/gizmo/gizmo-01-poster.webp', alt: 'A night street of lit block towers and lamps, the camera moving down the road', span: 'half', video: true, sound: true, ar: '4 / 5' , cap: '12 likes · 156 views' },
+        { src: 'motion/gizmo/gizmo-02.mp4', poster: 'motion/gizmo/gizmo-02-poster.webp', alt: 'A small planet of houses and trees turning on a blue to red gradient', span: 'half', video: true, sound: true, ar: '4 / 5' , cap: '78 likes · 78 views' },
+        { src: 'motion/gizmo/gizmo-03.mp4', poster: 'motion/gizmo/gizmo-03-poster.webp', alt: 'A crowd of block figures in a dark hall before a large portrait', span: 'half', video: true, sound: true, ar: '4 / 5' , cap: '127 likes · 5.9K views' },
+        { src: 'motion/gizmo/gizmo-04.mp4', poster: 'motion/gizmo/gizmo-04-poster.webp', alt: 'A black and white arena of block seats around a lit stage', span: 'half', video: true, sound: true, ar: '4 / 5' , cap: '22 likes · 1.1K views' }
+      ] },
     { slug: 'm2nwu-departments', title: 'Departments', sub: 'Personal stationery system', line: 'Running daily life like a company, in four departments', year: '2025', accent: '#3B6551', disc: 'Identity',
       tags: ['Identity system', 'Stationery'],
       note: 'A self-initiated identity that runs daily life like a company in four departments: Health & Care, Administration & Information, Finance & Logistics, Research & Development. One stroke logic for the monograms, one color each, one strict template for covers, letters, cards and report forms.',
