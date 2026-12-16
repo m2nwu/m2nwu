@@ -470,11 +470,13 @@ figcaption { margin-top: var(--s1); font-size: var(--fs-meta); line-height: 1.35
 .ix-item .c-title { padding: var(--s2) 4px 2px; font-size: var(--fs-body); }
 .ix-item .c-yr { padding: 0 4px 2px; color: var(--ink); }
 
-/* about: the body scan turning on the left, the lead beside it */
-.about-scan { grid-column: 1 / 4; grid-row: span 2; align-self: start; margin: var(--s4) 0 0; aspect-ratio: 3 / 4; }
+/* about: the body scan turning in a small square bento card beside the lead */
+.about-scan { grid-column: 1 / 4; align-self: start; aspect-ratio: 1; margin: var(--s4) 0 0;
+  background: var(--card-bg); border-radius: var(--rad); box-shadow: inset 0 0 0 1px var(--card-line); overflow: hidden; }
 .about-scan video { width: 100%; height: 100%; object-fit: contain; background: transparent; }
-#about .about-lead { align-self: start; }
-@media (max-width: 1023px) { .about-scan { grid-column: 1 / -1; grid-row: auto; width: min(100%, 420px); justify-self: center; } }
+#about .about-lead { grid-column: 4 / 13; align-self: start; }
+@media (max-width: 1023px) { .about-scan { grid-column: 1 / span 5; } #about .about-lead { grid-column: 1 / -1; } }
+@media (max-width: 699px) { .about-scan { grid-column: 1 / span 2; } }
 
 /* about: the lead as one wide card */
 .about-lead { background: var(--card-bg); border-radius: var(--rad); box-shadow: inset 0 0 0 1px var(--card-line); padding: var(--s4) var(--s4) var(--s5); }
