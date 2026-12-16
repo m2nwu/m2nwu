@@ -23,7 +23,7 @@ window.WORK = {
       tags: ['Editorial', 'Color system', '3D motion'],
       purpose: 'A shelf of bar guides that reads like a palette, gathered into one red box.',
       role: 'Editorial system, color and icon system, logo, 3D film (scripted Blender)',
-      tile: { src: 'motion/punch/punch-thumb.mp4', poster: 'motion/punch/punch-thumb-poster.webp', alt: 'PUNCH film: eight guide books ring and riffle, fly into a red binder, the binder lies down as the logo box and the PUNCH wordmark appears inside it', ar: '16 / 9', col: '1 / -1' },
+      tile: { src: 'motion/punch/punch-thumb-hq.mp4', poster: 'motion/punch/punch-thumb-hq-poster.webp', alt: 'PUNCH film: eight guide books ring and riffle, fly into a red binder, the binder lies down as the logo box and the PUNCH wordmark appears inside it', ar: '16 / 9', col: '1 / -1' },
       hero: { src: 'motion/punch/punch-film.mp4', poster: 'motion/punch/punch-film-poster.webp', alt: 'PUNCH 3D film: eight guide books tumble in, riffle in a ring, fly into a red box binder, glass bar icons swirl around it, and the binder flattens into the PUNCH logo', video: true, ar: '16 / 9' },
       idea: 'A drinking guide to Manhattan in two series of four books, one per kind of bar. Each bar type owns one color and one icon, so a shelf of guides reads like a palette. In 2026 the color, icon and logo sheets were reworked and the whole guide was built in 3D.',
       chapters: [
