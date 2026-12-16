@@ -203,7 +203,7 @@
     var saveData = !!(navigator.connection && navigator.connection.saveData);
     if (reduce.matches || saveData) return;
     v.addEventListener('loadedmetadata', function () { v.currentTime = 5; }, { once: true });
-    v.src = v.getAttribute('data-src');  /* one 2560 file for all: phones crop 4:5 out of it, so they need the full width too */
+    v.src = v.getAttribute('data-world');  /* one 2560 file for all: phones crop 4:5 out of it, so they need the full width too */
     v.muted = true;
     var seen = false;
     var go = function () { var home = $('#view-home'); if (seen && !document.hidden && !(home && home.hidden)) v.play().catch(function () {}); else v.pause(); };
