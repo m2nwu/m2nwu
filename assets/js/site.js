@@ -202,9 +202,8 @@
     var v = $('#world'); if (!v) return;
     var saveData = !!(navigator.connection && navigator.connection.saveData);
     if (reduce.matches || saveData) return;
-    var big = window.innerWidth > 699 && Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) > 2000;
     v.addEventListener('loadedmetadata', function () { v.currentTime = 5; }, { once: true });
-    v.src = v.getAttribute(big ? 'data-src-lg' : 'data-src-sm');
+    v.src = v.getAttribute('data-src');  /* one 2560 file for all: phones crop 4:5 out of it, so they need the full width too */
     v.muted = true;
     var seen = false;
     var go = function () { var home = $('#view-home'); if (seen && !document.hidden && !(home && home.hidden)) v.play().catch(function () {}); else v.pause(); };
