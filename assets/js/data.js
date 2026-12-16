@@ -231,6 +231,10 @@ window.WORK = {
             { src: 'the-workshop/box-net-lid.webp', alt: 'Lid net: black field with red, blue and purple shards and The Workshop title', span: 'half', blend: true },
             { src: 'the-workshop/box-net-base.webp', alt: 'Base net: cream field with red, blue and purple shards', span: 'half', blend: true }
           ] },
+        { label: 'At the table', text: 'The box open and both decks in play at a table of six.',
+          media: [
+            { src: 'the-workshop/at-the-table.webp', alt: 'Six friends around a round wooden table at night, one holding up a red dagger card; gem cards and FORGED piles in front of each player, the Workshop lid and the open base on the table, the city skyline in the windows', span: 'full' }
+          ] },
         { label: 'Web game', text: 'A round table, AI opponents in three difficulties, accounts, a collection and friendly battles for two to six players, in four languages.',
           media: [
             { src: 'the-workshop/hero-lobby.webp', alt: 'Web game lobby: the box art on black with red, blue and purple shards', span: 'full' },
@@ -276,9 +280,10 @@ window.WORK = {
             { src: 'diablo-iv/card-3.webp', alt: 'Card: open beta early access random item gift card with a scratch panel', span: 'quarter' },
             { src: 'diablo-iv/card-4.webp', alt: 'Card: the Blizzard wordmark in red on black', span: 'quarter' }
           ] },
-        { label: 'The set', text: 'The 2023 render of the whole set: two shopping bags, both boxes, the guide book and cards, the standing Baby Dia, and the plush with the wordmark in 3D.',
+        { label: 'The set', text: 'The 2023 renders of the whole set: two shopping bags, both boxes, the guide book and cards, the standing Baby Dia, and the plush with the wordmark in 3D.',
           media: [
-            { src: 'diablo-iv/set-2023-cut.webp', alt: '2023 render of the whole set: two shopping bags, the standing Baby Dia, both boxes, the guide book, cards, the plush Baby Dia with his trident and the DIABLO IV wordmark in 3D', span: 'full', alpha: true }
+            { src: 'diablo-iv/set-2023-a.webp', alt: '2023 render: the two shopping bags, the standing Baby Dia, both boxes, the guide book and two stacks of cards', span: 'half' },
+            { src: 'diablo-iv/set-2023-b.webp', alt: '2023 render: the set with the plush Baby Dia holding his trident and the DIABLO IV wordmark in 3D', span: 'half' }
           ] }
       ]
     },
