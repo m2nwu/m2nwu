@@ -290,7 +290,7 @@ window.WORK = {
   ],
 
   archive: [
-    { slug: 'gizmo', title: 'GIZMO', sub: 'Interactive 3D scenes', line: 'Four playable 3D scenes, recorded with sound.', year: '2026', accent: '#3B4BD8', disc: '3D',
+    { slug: 'gizmo', title: 'GIZMO', ixLast: true, sub: 'Interactive 3D scenes', line: 'Four playable 3D scenes, recorded with sound.', year: '2026', accent: '#3B4BD8', disc: '3D',
       tags: ['3D', 'Interactive', 'Sound'],
       note: 'Four interactive 3D scenes, recorded as they play, with sound.',
       stats: [['Likes', '239'], ['Views', '15K'], ['Posts', '4']],

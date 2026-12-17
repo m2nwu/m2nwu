@@ -240,7 +240,7 @@
   }
   function renderHome() {
     $('#tiles').innerHTML = W.featured.map(tileHTML).join('');
-    var rows = W.archive.slice().sort(function (a, b) { return (b.year - a.year) || ((a.rank || 5) - (b.rank || 5)); });
+    var rows = W.archive.slice().sort(function (a, b) { return ((a.ixLast ? 1 : 0) - (b.ixLast ? 1 : 0)) || (b.year - a.year) || ((a.rank || 5) - (b.rank || 5)); });
     $('#ix').innerHTML = rows.map(function (p) {
       var media = p.tile
         ? '<div class="frame" data-reveal style="--ar:4 / 5">' + videoTag(p.tile.src, p.tile.poster, p.title) + '</div>'
