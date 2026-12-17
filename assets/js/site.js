@@ -241,9 +241,16 @@
   function renderHome() {
     $('#tiles').innerHTML = W.featured.map(tileHTML).join('');
     var rows = W.archive.slice().sort(function (a, b) { return ((a.ixLast ? 1 : 0) - (b.ixLast ? 1 : 0)) || (b.year - a.year) || ((a.rank || 5) - (b.rank || 5)); });
+    // a work with ixCards shows one card per entry, every card opening the same sheet
+    rows = rows.reduce(function (out, p) {
+      if (!p.ixCards) return out.concat([p]);
+      return out.concat(p.ixCards.map(function (c) {
+        return { slug: p.slug, accent: p.accent, year: p.year, title: c.title, tile: { src: c.src, poster: c.poster, alt: c.alt } };
+      }));
+    }, []);
     $('#ix').innerHTML = rows.map(function (p) {
       var media = p.tile
-        ? '<div class="frame" data-reveal style="--ar:4 / 5">' + videoTag(p.tile.src, p.tile.poster, p.title) + '</div>'
+        ? '<div class="frame" data-reveal style="--ar:4 / 5">' + videoTag(p.tile.src, p.tile.poster, p.tile.alt || p.title) + '</div>'
         : '<div class="frame' + (p.pixel ? ' pixel' : '') + '" data-reveal style="--ar:4 / 5"><img src="' + url('_thumbs/' + p.slug + '.webp') + '" alt="" width="480" height="600" loading="lazy" decoding="async"></div>';
       return '<a class="ix-item" role="listitem" href="#/archive/' + p.slug + '" data-accent="' + p.accent + '" style="--row:' + p.accent + '">' + media +
         '<span class="c-title">' + esc(p.title) + '</span><span class="c-yr meta">' + p.year + '</span>' +

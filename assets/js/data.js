@@ -297,6 +297,13 @@ window.WORK = {
       quote: { img: 'motion/gizmo/gizmo-comment.webp', alt: 'Comment from the verified pocket account: This is amazing. 9 likes.', w: 960, h: 300 },
       live: [{ label: 'madewithpocket.com/m2nwu', href: 'https://madewithpocket.com/m2nwu' }],
       tile: { src: 'motion/gizmo/gizmo-thumb.mp4', poster: 'motion/gizmo/gizmo-thumb-poster.webp' },
+      // the index shows one card per video, each opening this same sheet
+      ixCards: [
+        { title: 'GIZMO 01', src: 'motion/gizmo/gizmo-01-thumb.mp4', poster: 'motion/gizmo/gizmo-01-thumb-poster.webp', alt: 'A night street of lit block towers and lamps' },
+        { title: 'GIZMO 02', src: 'motion/gizmo/gizmo-02-thumb.mp4', poster: 'motion/gizmo/gizmo-02-thumb-poster.webp', alt: 'A small planet of houses and trees turning' },
+        { title: 'GIZMO 03', src: 'motion/gizmo/gizmo-03-thumb.mp4', poster: 'motion/gizmo/gizmo-03-thumb-poster.webp', alt: 'A crowd of block figures in a dark hall' },
+        { title: 'GIZMO 04', src: 'motion/gizmo/gizmo-04-thumb.mp4', poster: 'motion/gizmo/gizmo-04-thumb-poster.webp', alt: 'A black and white arena around a lit stage' }
+      ],
       media: [
         { src: 'motion/gizmo/gizmo-01.mp4', poster: 'motion/gizmo/gizmo-01-poster.webp', alt: 'A night street of lit block towers and lamps, the camera moving down the road', span: 'half', video: true, sound: true, ar: '4 / 5' , cap: '12 likes · 156 views' },
         { src: 'motion/gizmo/gizmo-02.mp4', poster: 'motion/gizmo/gizmo-02-poster.webp', alt: 'A small planet of houses and trees turning on a blue to red gradient', span: 'half', video: true, sound: true, ar: '4 / 5' , cap: '78 likes · 7.8K views' },
