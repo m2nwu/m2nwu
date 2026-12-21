@@ -330,7 +330,7 @@
     var host = $('.live-host', cview);
     if (!host || reduce.matches) return;
     var tok = ++liveTok;
-    import('./pour.js').then(function (m) {
+    import('./pour.js?v=202612210535').then(function (m) {
       if (tok !== liveTok || !m.supported()) return;
       return m.mount(host).then(function (api) { if (tok !== liveTok) api.dispose(); else live = api; });
     }).catch(function () { /* the still stays */ });
