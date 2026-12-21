@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Workshop unboxed</title>
-<meta name="claude:search" content="Opens with the nine-second ad for The Workshop, a card game for four to six players, then becomes a scroll-driven unboxing. Scrolling opens the box in 3D and lays out rulebook, cards and dice; scrolling back packs them away. Cards shuffle and dice spin under the pointer, and the box can be picked up, turned to read its back, and thrown. Once everything is out, click the rulebook and it lifts off the table and becomes a ten-page 3D flipbook to drag, tap or turn with arrow keys, with a button back to the box.">
+<meta name="claude:search" content="A scroll-driven unboxing of The Workshop, a card game for four to six players. Scrolling opens the box in 3D and lays out rulebook, cards and dice; scrolling back packs them away. Cards shuffle and dice spin under the pointer, and the box can be picked up, turned to read its back, and thrown. Once everything is out, click the rulebook and it lifts off the table and becomes a ten-page 3D flipbook to drag, tap or turn with arrow keys, with a button back to the box.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600&display=swap">
 <style>
 :root{color-scheme:light;--table:#e3d8c7}
@@ -36,15 +36,6 @@ body{margin:0;color:#f2ebe1;font:16px/1.4 Jost,system-ui,sans-serif}
 #cast{background:rgba(48,32,14,.75);filter:blur(34px);opacity:0;pointer-events:none}
 #hint{position:fixed;left:0;right:0;bottom:max(28px,env(safe-area-inset-bottom));margin:0;text-align:center;color:#2b2621;font-size:18px;font-weight:500;pointer-events:none;transition:opacity .3s}
 #load{position:fixed;left:0;right:0;bottom:0;height:3px;background:#2b2621;transform:scaleX(0);transform-origin:0 0;transition:transform .2s,opacity .4s;pointer-events:none}
-/* the ad opens the page, then gives way to the closed box */
-#ad{position:fixed;inset:0;z-index:5;background:#1b1a19;transition:opacity .8s;-webkit-tap-highlight-color:transparent}
-#ad.off{opacity:0;pointer-events:none}
-#ad video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-@media (max-aspect-ratio:5/4){#ad video{object-fit:contain}}
-#ad div{position:absolute;right:max(24px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:flex;gap:8px}
-#ad button{min-height:48px;padding:0 22px;border:0;border-radius:24px;background:#f2ebe1;color:#222;font:inherit;font-size:17px;font-weight:600;white-space:nowrap;cursor:pointer;touch-action:manipulation}
-#ad button:hover{background:#fff}
-#ad button:focus-visible{outline:3px solid #6aa2f5;outline-offset:3px}
 #dark{background:#1b1a19 radial-gradient(ellipse 70% 60% at 50% 55%,#2c2a28,#1b1a19 70%);opacity:0;pointer-events:none}
 /* flipbook */
 #stage{display:grid;place-items:center;perspective:2200px;perspective-origin:50% 30%;touch-action:none;user-select:none;-webkit-user-select:none;visibility:hidden;cursor:zoom-out;outline:0}
@@ -67,10 +58,6 @@ body{margin:0;color:#f2ebe1;font:16px/1.4 Jost,system-ui,sans-serif}
 </head>
 <body>
 <h1 class="sr">The Workshop, everything in the box</h1>
-<div id="ad">
- <video id="adv" src="media/ad.mp4" poster="media/ad.webp" muted playsinline preload="auto" aria-label="The Workshop ad: four friends stare each other down over the cards, three purple gems forge a glowing hammer"></video>
- <div><button id="sound" type="button">Sound on</button><button id="skip" type="button">Skip</button></div>
-</div>
 <div id="track"></div>
 <div id="scene">
  <canvas id="edge" aria-hidden="true"></canvas>
@@ -474,34 +461,8 @@ layout(); place(); paint(0); ro.observe(stage);
 hold.addEventListener('load', () => { if (state !== 'film') extend(hold); });
 const loadFilm = () => innerWidth * devicePixelRatio > 1700 && !navigator.connection?.saveData ? load('media/unbox-large.mp4', 12939112) : load('media/unbox.mp4', 7114453);
 
-/* ---------------------------------------------------------------- the ad comes first */
-const ad = $('ad'), adv = $('adv');
-let filmAsked = false, adDone = false, pulled = 0;
-const askFilm = () => { if (!filmAsked) { filmAsked = true; loadFilm(); } };
-history.scrollRestoration = 'manual'; scrollTo(0, 0);
-document.documentElement.style.overflow = 'hidden';
-function endAd(wait = 0) {
-  if (adDone) return; adDone = true; askFilm();
-  setTimeout(() => {
-    ad.classList.add('off'); const v0 = adv.volume; let k = 0;
-    const hush = setInterval(() => { k = Math.min(1, k + .05); adv.volume = v0 * (1 - k); if (k < 1) return; clearInterval(hush); adv.pause(); ad.remove(); document.documentElement.style.overflow = ''; }, 40);
-  }, wait);
-}
-adv.addEventListener('ended', () => endAd(500));                       // the title stays a moment, then the box
-adv.addEventListener('error', () => endAd());
-adv.addEventListener('canplaythrough', askFilm, { once: true });       // the box film loads behind it, once the ad runs smoothly
-setTimeout(askFilm, 4000);
-adv.play().catch(() => { $('sound').textContent = 'Play'; });          // autoplay refused: a button starts it
-$('sound').addEventListener('click', () => {
-  if (adv.paused && !adv.ended) { adv.muted = false; adv.play(); }
-  else adv.muted = !adv.muted;
-  $('sound').textContent = adv.muted ? 'Sound on' : 'Sound off';
-});
-$('skip').addEventListener('click', () => endAd());
-ad.addEventListener('wheel', e => { pulled += e.deltaY; if (pulled > 60) endAd(); }, { passive: true }); // scrolling on also moves on
-let ty = 0; ad.addEventListener('touchstart', e => { ty = e.touches[0].clientY; }, { passive: true });
-ad.addEventListener('touchmove', e => { if (ty - e.touches[0].clientY > 40) endAd(); }, { passive: true });
-addEventListener('keydown', e => { if (!adDone && ['Escape', 'ArrowDown', 'PageDown'].includes(e.key)) endAd(); });
+history.scrollRestoration = 'manual'; scrollTo(0, 0);   // always start from the closed box
+loadFilm();
 }
 </script>
 </body>

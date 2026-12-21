@@ -198,13 +198,17 @@ window.WORK = {
       tags: ['Game design', 'Packaging', 'Web'],
       purpose: 'A six-player survival card game, boxed and playable online.',
       role: 'Game design, card and packaging design, web game design and build',
-      live: [{ label: 'Play the game', href: 'https://workshop-game.conceptrotation.workers.dev' }],
+      live: [
+        { label: 'Watch the film', href: 'workshop-film/' },
+        { label: 'Unbox it in 3D', href: 'workshop-unboxed/' },
+        { label: 'Play the game', href: 'https://workshop-game.conceptrotation.workers.dev' }
+      ],
       cover: { src: 'motion/the-workshop/the-workshop-3d-box.webp', alt: 'The Workshop box in 3D, a black lid with red, blue and purple shards and the title' },
       second: { src: 'the-workshop/box-net-lid.webp', alt: 'Lid net: black field with red, blue and purple shards and The Workshop title' },
       home: { layout: 'half', media: [
         { src: 'motion/the-workshop/the-workshop-3d-box.webp', alt: 'The Workshop box in 3D, a black lid with red, blue and purple shards and the title', ar: '1 / 1', fit: 'cover' },
         { src: 'the-workshop/game-table.webp', alt: 'Round table of the web game with gem cards in hand', ar: '1 / 1', fit: 'cover' }] },
-      tile: { src: 'motion/the-workshop/the-workshop-thumb.mp4', poster: 'motion/the-workshop/the-workshop-thumb-poster.webp', alt: 'The Workshop box in 3D: the lid lifts and the gem and FORGED decks are dealt from the tray into six face-up piles', ar: '3 / 2', col: '1 / -1' },
+      tile: { src: 'motion/the-workshop/the-workshop-loop.mp4', poster: 'motion/the-workshop/the-workshop-loop-poster.webp', alt: 'The Workshop ad, then the box in 3D: friends stare each other down and three purple gems forge a glowing hammer; the lid lifts and the decks are dealt into six face-up piles', ar: '3 / 2', col: '1 / -1' },
       hero: { src: 'motion/the-workshop/the-workshop-thumb.mp4', poster: 'motion/the-workshop/the-workshop-thumb-poster.webp', alt: 'The Workshop box in 3D: the lid lifts and the gem and FORGED decks are dealt from the tray into six face-up piles', video: true, ar: '3 / 2' },
       idea: 'Gather, forge and be the last one standing. Six seats, one life each, 60 gem cards, 20 in each color. Three gems make a weapon.',
       chapters: [
