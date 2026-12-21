@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Workshop unboxed</title>
+<meta name="claude:search" content="Opens with the nine-second ad for The Workshop, a card game for four to six players, then becomes a scroll-driven unboxing. Scrolling opens the box in 3D and lays out rulebook, cards and dice; scrolling back packs them away. Cards shuffle and dice spin under the pointer, and the box can be picked up, turned to read its back, and thrown. Once everything is out, click the rulebook and it lifts off the table and becomes a ten-page 3D flipbook to drag, tap or turn with arrow keys, with a button back to the box.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light;--table:#e3d8c7}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--table);scrollbar-width:none;overscroll-behavior:none}
+html::-webkit-scrollbar{display:none}
+body{margin:0;color:#f2ebe1;font:16px/1.4 Jost,system-ui,sans-serif}
+#track{height:560vh}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#scene,#dark,#stage{position:fixed;inset:0}
+#scene{overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#edge{position:absolute;inset:0;width:100%;height:100%}
+#film{position:absolute;background:url(media/first.webp) 0 0/100% 100%}
+#film video,#film img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#hold,#plate{opacity:0}
+/* pieces that play: the table without the box, the shuffling cards and spinning dice, the live box */
+#film #empty{left:0.3646%;top:8.5090%;width:56.6667%;height:76.5027%;opacity:0;transition:opacity .12s}
+#play{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#live{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .12s}
+.out #live,.out #film #empty{opacity:1}
+#scene.grab{cursor:grab}
+#scene.grabbing,.grabbing #fly{cursor:grabbing}
+/* the rulebook lying on the table: a real button, mapped onto its exact place in the film */
+#fly,#cast{position:fixed;left:0;top:0;width:1588px;height:756px;transform-origin:0 0;visibility:hidden}
+#fly{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#fly::before{content:"";position:absolute;inset:-5% -8% -20%}
+#fly img{position:absolute;inset:0;width:100%;height:100%;border-radius:4px;pointer-events:none;opacity:0}
+#fly:focus-visible{outline:10px solid #2a68cc;outline-offset:14px}
+#cast{background:rgba(48,32,14,.75);filter:blur(34px);opacity:0;pointer-events:none}
+#hint{position:fixed;left:0;right:0;bottom:max(28px,env(safe-area-inset-bottom));margin:0;text-align:center;color:#2b2621;font-size:18px;font-weight:500;pointer-events:none;transition:opacity .3s}
+#load{position:fixed;left:0;right:0;bottom:0;height:3px;background:#2b2621;transform:scaleX(0);transform-origin:0 0;transition:transform .2s,opacity .4s;pointer-events:none}
+/* the ad opens the page, then gives way to the closed box */
+#ad{position:fixed;inset:0;z-index:5;background:#1b1a19;transition:opacity .8s;-webkit-tap-highlight-color:transparent}
+#ad.off{opacity:0;pointer-events:none}
+#ad video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+@media (max-aspect-ratio:5/4){#ad video{object-fit:contain}}
+#ad div{position:absolute;right:max(24px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:flex;gap:8px}
+#ad button{min-height:48px;padding:0 22px;border:0;border-radius:24px;background:#f2ebe1;color:#222;font:inherit;font-size:17px;font-weight:600;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+#ad button:hover{background:#fff}
+#ad button:focus-visible{outline:3px solid #6aa2f5;outline-offset:3px}
+#dark{background:#1b1a19 radial-gradient(ellipse 70% 60% at 50% 55%,#2c2a28,#1b1a19 70%);opacity:0;pointer-events:none}
+/* flipbook */
+#stage{display:grid;place-items:center;perspective:2200px;perspective-origin:50% 30%;touch-action:none;user-select:none;-webkit-user-select:none;visibility:hidden;cursor:zoom-out;outline:0}
+#stage.on{visibility:visible}
+#book{position:relative;transform-style:preserve-3d}
+.leaf{position:absolute;transform-style:preserve-3d;will-change:transform;cursor:grab}
+#book.drag,#book.drag .leaf{cursor:grabbing}
+#shadow{position:absolute;left:50%;top:50%;background:rgba(0,0,0,.8);pointer-events:none;opacity:0;transition:opacity .35s}
+#stage.on #shadow{opacity:1}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;border-radius:2px;background:#f2ebe1;box-shadow:0 0 0 .5px rgba(0,0,0,.25)}
+.face img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+.face i{position:absolute;width:0;height:0}
+.shade{position:absolute;inset:0;pointer-events:none;opacity:0}
+#back{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);min-height:48px;padding:0 24px;border:0;border-radius:24px;background:#f2ebe1;color:#222;font:inherit;font-size:17px;font-weight:600;white-space:nowrap;cursor:pointer;touch-action:manipulation;opacity:0;visibility:hidden;transition:opacity .3s}
+#stage.on~#back{opacity:1;visibility:visible}
+#back:hover{background:#fff}
+#back:focus-visible{outline:3px solid #6aa2f5;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){#shadow,#hint,#load,#back{transition:none}}
+</style>
+</head>
+<body>
+<h1 class="sr">The Workshop, everything in the box</h1>
+<div id="ad">
+ <video id="adv" src="media/ad.mp4" poster="media/ad.webp" muted playsinline preload="auto" aria-label="The Workshop ad: four friends stare each other down over the cards, three purple gems forge a glowing hammer"></video>
+ <div><button id="sound" type="button">Sound on</button><button id="skip" type="button">Skip</button></div>
+</div>
+<div id="track"></div>
+<div id="scene">
+ <canvas id="edge" aria-hidden="true"></canvas>
+ <div id="film">
+  <video id="v" muted playsinline preload="auto" aria-label="As you scroll, the box opens and lays out the rulebook, six stacks of cards and six dice"></video>
+  <img id="hold" src="media/hold.webp" alt="">
+  <img id="plate" src="media/plate.webp" alt="">
+  <img id="empty" src="media/play/empty.webp" alt="">
+  <canvas id="play" width="1920" height="1281" aria-hidden="true"></canvas>
+ </div>
+ <canvas id="live" aria-hidden="true"></canvas>
+</div>
+<p id="hint">Scroll to open the box</p>
+<div id="load"></div>
+<div id="cast"></div>
+<div id="dark"></div>
+<main id="stage" tabindex="-1" aria-label="Rulebook, ten pages. Turn with the arrow keys, Escape to go back to the box">
+ <div id="shadow"></div>
+ <div id="book"></div>
+</main>
+<button id="back" type="button">Back to the box</button>
+<button id="fly" type="button" aria-label="Open the rulebook"><img id="lit" src="media/book-lit.webp" alt=""><img id="cover" src="pages/p1.webp" alt=""></button>
+<script src="live.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const scene = $('scene'), film = $('film'), v = $('v'), hold = $('hold'), plate = $('plate'), edge = $('edge'), ctx = edge.getContext('2d');
+const fly = $('fly'), cast = $('cast'), lit = $('lit'), cover = $('cover'), dark = $('dark');
+
+// film: scrolling opens or packs the box | hold: everything is out, rulebook clickable | fly | read: flipbook
+let state = 'film';
+
+/* ---------------------------------------------------------------- film */
+const AR = 1280 / 854;
+const FPS = 30, FIRST = 9, LAST = 236;   // film frames: the lid starts to move, all pieces are out
+const UNFOLD = .9;                       // share of the scroll that opens the box; the rest lets it lie there
+const QUAD = [[0.57822, 0.64407], [0.87792, 0.66664], [0.90475, 0.85846], [0.57618, 0.83135]]; // rulebook corners in that frame (from the 3D scene), as fractions of the film
+let R = { x: 0, y: 0, w: 1, h: 1 };
+const live = window.makeLive?.($('live'), away => { scene.classList.toggle('out', away); if (!away) follow(); });
+function place() {
+  const vw = innerWidth, vh = innerHeight, w = Math.min(vw, vh * AR / .76), h = w / AR;
+  R = { w, h, x: (vw - w) / 2, y: h <= vh ? (vh - h) / 2 : Math.min(0, Math.max(vh - h, vh / 2 - .48 * h)) };
+  Object.assign(film.style, { left: R.x + 'px', top: R.y + 'px', width: w + 'px', height: h + 'px' });
+  const rim = h < vh - 1 ? 'linear-gradient(#0000 1%,#000 12.5%,#000 86%,#0000 99%)' : w < vw - 1 ? 'linear-gradient(90deg,#0000,#000 5%,#000 98%,#0000)' : 'none';
+  film.style.webkitMaskImage = film.style.maskImage = rim; // melt the film into the table where it ends inside the window
+  edge.width = Math.ceil(vw / 6); edge.height = Math.ceil(vh / 6);
+  extend(state === 'film' ? v : hold);
+  live?.size(R);
+}
+const opening = new Image(); opening.onload = () => { if (state === 'film') extend(v); }; opening.src = 'media/first.webp';
+// where the window is taller or wider than the film, carry the table on to the window's edge
+function extend(src) {
+  if (src === v && v.readyState < 2) src = opening;
+  const sw = src.videoWidth || src.naturalWidth, sh = src.videoHeight || src.naturalHeight;
+  if (!sw || (R.w >= innerWidth - 1 && R.h >= innerHeight - 1)) return;
+  const k = edge.width / innerWidth, x = R.x * k, y = R.y * k, w = R.w * k, h = R.h * k, W = edge.width, H = edge.height;
+  // the film's outer rim is masked (see place), so the strips reach a little way in under it
+  if (R.h < innerHeight) {
+    strip(src, [0, sh * .05, sw, 8], [x, 0, w, y + h * .14], [0, y + h * .04, 0, y - h * .5]);
+    strip(src, [0, sh * .95, sw, 8], [x, y + h * .86, w, H - y - h * .86], [0, y + h * .96, 0, y + h * 1.5]);
+  } else {
+    strip(src, [sw * .03, 0, 8, sh], [0, y, x + w * .07, h], [x, 0, x - w * .4, 0]);
+    strip(src, [sw - 10, 0, 8, sh], [x + w * .97, y, W - x - w * .97, h], [x + w, 0, x + w * 1.4, 0]);
+  }
+}
+// one edge of the film, softened to a few tones, fading into plain table
+const soft = document.createElement('canvas').getContext('2d'), row = document.createElement('canvas').getContext('2d');
+function strip(src, from, to, line) {
+  const wide = from[2] > from[3], c = soft.canvas, l = row.canvas;
+  l.width = wide ? 96 : 1; l.height = wide ? 1 : 96; c.width = wide ? 6 : 1; c.height = wide ? 1 : 6;
+  row.imageSmoothingQuality = 'low';                 // plain samples of this row only: finer scaling would bleed in what lies above it
+  soft.imageSmoothingQuality = ctx.imageSmoothingQuality = 'high';
+  row.drawImage(src, ...from, 0, 0, l.width, l.height);
+  soft.drawImage(l, 0, 0, c.width, c.height);
+  ctx.drawImage(c, ...to);
+  const g = ctx.createLinearGradient(...line); g.addColorStop(0, 'rgba(229,218,201,0)'); g.addColorStop(.75, 'rgba(229,218,201,1)');
+  ctx.fillStyle = g; ctx.fillRect(...to);
+}
+
+// the scroll position picks the frame; the film follows it softly, never faster than SPEED times real time
+const SPEED = 5;
+let at = FIRST, shown = 0, then = 0, following = false, ready = false, broken = false;
+const wanted = () => FIRST + (LAST - FIRST) * Math.min(1, scrollY / ((document.documentElement.scrollHeight - innerHeight) * UNFOLD || 1));
+function follow() { if (!following) { following = true; then = performance.now(); requestAnimationFrame(step); } }
+function step(now) {
+  const dt = Math.min(100, now - then), to = wanted(), gap = to - at; then = now;
+  $('hint').style.opacity = to > FIRST + 2 ? 0 : 1;
+  if (!ready || state === 'fly' || state === 'read') { following = false; return; }
+  const move = reduce.matches ? gap : gap * (1 - Math.exp(-dt / 110)), cap = SPEED * FPS * dt / 1000;
+  at = Math.abs(gap) < .05 ? to : at + Math.max(-cap, Math.min(cap, move));
+  if (state === 'hold' && at < LAST && (live?.away() || playing.size)) { // scrolling back: everything goes to its place first
+    live?.recall(); hurry = 5; at = LAST; requestAnimationFrame(step); return;
+  }
+  const f = Math.round(at);
+  if (state === 'hold' && f < LAST) leave();
+  if (f !== shown && !v.seeking && !broken) { shown = f; v.currentTime = (f - .5) / FPS; }
+  if (f === LAST && (broken || (shown === LAST && !v.seeking)) && state === 'film') arrive();
+  if (at !== to || (state === 'film' && !broken && (f !== shown || v.seeking))) requestAnimationFrame(step); else following = false;
+}
+addEventListener('scroll', follow, { passive: true });
+v.addEventListener('seeked', () => { if (state === 'film') extend(v); follow(); });
+
+function arrive() {
+  state = 'hold'; hold.style.opacity = 1; fly.style.visibility = 'visible';
+  hurry = 1; extend(hold); wake(); nudge(500);
+}
+function leave() {
+  clearTimeout(timer); state = 'film'; hover = false; scene.classList.remove('grab', 'grabbing'); lift = 0; paint(0);
+  fly.style.visibility = 'hidden'; hold.style.opacity = 0;
+}
+// the whole film is fetched first, so that every frame is at hand while scrolling
+async function load(src, size) {
+  const bar = $('load');
+  try {
+    const res = await fetch(src); if (!res.ok) throw 0;
+    const rd = res.body.getReader(), parts = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; bar.style.transform = `scaleX(${Math.min(1, got / size)})`; }
+    v.src = URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }));
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; v.load(); });
+    await v.play().then(() => v.pause()).catch(() => {}); // some phones paint no frame before a first play
+  } catch { broken = true; }                               // no film: scrolling to the end still shows the table
+  bar.style.opacity = 0; ready = true; follow(); warmUp();
+}
+
+/* ---------------------------------------------------------------- cards shuffle and dice spin under the pointer */
+// sprite sheets rendered in the film's own scene; at and zone are fractions of the film, w and h pixels at 1920 wide.
+// A stack comes in two layers: the cards, and (half size) the table as it looks under them, so that stacks can cross without cutting into each other
+const PIECES = [
+  { name: 'gem0', at: [0.508333, 0.233411], w: 347, h: 229, n: 40, under: { at: [0.488542, 0.24356], w: 205, h: 153 }, zone: [0.555, 0.289, 0.638, 0.418] },
+  { name: 'gem1', at: [0.616667, 0.239657], w: 357, h: 231, n: 40, under: { at: [0.6, 0.249805], w: 220, h: 151 }, zone: [0.665, 0.295, 0.756, 0.425] },
+  { name: 'gem2', at: [0.726042, 0.246682], w: 377, h: 233, n: 40, under: { at: [0.713542, 0.251366], w: 208, h: 149 }, zone: [0.774, 0.302, 0.874, 0.433] },
+  { name: 'forged0', at: [0.482812, 0.397346], w: 441, h: 286, n: 40, under: { at: [0.470833, 0.395004], w: 236, h: 186 }, zone: [0.541, 0.444, 0.650, 0.622] },
+  { name: 'forged1', at: [0.601562, 0.405152], w: 459, h: 289, n: 40, under: { at: [0.576042, 0.384075], w: 268, h: 193 }, zone: [0.664, 0.452, 0.781, 0.632] },
+  { name: 'forged2', at: [0.721354, 0.413739], w: 485, h: 290, n: 40, under: { at: [0.720833, 0.387198], w: 241, h: 192 }, zone: [0.783, 0.460, 0.913, 0.641] },
+  { name: 'die0', at: [0.073958, 0.644028], w: 98, h: 87, n: 32, zone: [0.072, 0.655, 0.124, 0.730] },
+  { name: 'die1', at: [0.133333, 0.647931], w: 88, h: 88, n: 32, zone: [0.126, 0.659, 0.178, 0.734] },
+  { name: 'die2', at: [0.186458, 0.651835], w: 91, h: 88, n: 32, zone: [0.179, 0.663, 0.231, 0.738] },
+  { name: 'die3', at: [0.241146, 0.655738], w: 88, h: 88, n: 32, zone: [0.233, 0.667, 0.285, 0.742] },
+  { name: 'die4', at: [0.294271, 0.660422], w: 89, h: 88, n: 32, zone: [0.287, 0.671, 0.339, 0.746] },
+  { name: 'die5', at: [0.348958, 0.665105], w: 108, h: 87, n: 32, zone: [0.342, 0.675, 0.394, 0.750] }
+];
+const pen = $('play').getContext('2d'), playing = new Map(); // piece -> frame, as a float
+let hurry = 1, beat = 0, under = null;
+const keep = !matchMedia('(pointer: coarse)').matches; // phones hold the files and unpack a sheet only while it plays
+const get = name => fetch(`media/play/${name}.webp`).then(r => { if (!r.ok) throw 0; return r.blob(); });
+const fetched = p => p.file ??= Promise.all([get(p.name), p.under && get(p.name + '-under')]);
+const sheet = p => p.pic ? Promise.resolve() : p.wait ??= fetched(p).then(f => Promise.all(f.map(b => b && createImageBitmap(b)))).then(b => { p.pic = b; }).finally(() => { p.wait = null; });
+const pieceAt = (x, y) => { const u = (x - R.x) / R.w, w = (y - R.y) / R.h; return PIECES.find(({ zone: z }) => u > z[0] && u < z[2] && w > z[1] && w < z[3]); };
+async function play(p) {
+  if (!p || p.busy || reduce.matches || state !== 'hold') return;
+  p.busy = true;
+  try { await sheet(p); } catch { p.file = null; p.busy = false; return; }
+  if (state !== 'hold' || at < LAST) { p.busy = false; return; }
+  playing.set(p, 0); if (!beat) { beat = performance.now(); requestAnimationFrame(show); }
+}
+function show(now) {
+  const dt = Math.min(100, now - beat) / 1000; beat = now;
+  pen.clearRect(0, 0, 1920, 1281);
+  for (const [p, f] of playing) {
+    const g = f + dt * FPS * hurry; if (g < p.n - 1) { playing.set(p, g); continue; }
+    playing.delete(p); p.busy = false; if (!keep) { p.pic.forEach(b => b?.close()); p.pic = null; }
+  }
+  const shown2 = [...playing].sort((a, b) => PIECES.indexOf(a[0]) - PIECES.indexOf(b[0])); // back row first
+  const lay = (pic, k, { at, w, h }, s) => pen.drawImage(pic, k % 8 * w, (k >> 3) * h, w, h, Math.round(at[0] * 1920), Math.round(at[1] * 1281), w * s, h * s);
+  for (const [p, g] of shown2) if (p.under) lay(p.pic[1], Math.round(g), p.under, 2);
+  for (const [p, g] of shown2) lay(p.pic[0], Math.round(g), p, 1);
+  if (playing.size) requestAnimationFrame(show); else { beat = 0; follow(); }
+}
+let warm = false;
+async function warmUp() { if (warm || reduce.matches) return; warm = true; for (const p of PIECES) await (keep ? sheet : fetched)(p).catch(() => { p.file = null; }); }
+
+/* ---------------------------------------------------------------- the box: pick up, turn, throw */
+let grip = null;
+const look = (x, y) => { scene.classList.toggle('grab', state === 'hold' && !!live?.hit(x, y)); };
+scene.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || state !== 'hold' || grip !== null) return;
+  look(e.clientX, e.clientY);
+  const p = scene.classList.contains('grab') ? null : pieceAt(e.clientX, e.clientY);
+  if (p !== under) { under = p; play(p); }
+});
+scene.addEventListener('pointerleave', () => { under = null; });
+scene.addEventListener('click', e => { if (state === 'hold' && !live?.hit(e.clientX, e.clientY)) play(pieceAt(e.clientX, e.clientY)); }); // touch
+scene.addEventListener('touchstart', e => { const t = e.changedTouches[0]; if (state === 'hold' && live?.hit(t.clientX, t.clientY)) e.preventDefault(); }, { passive: false }); // a finger on the box moves the box, not the page
+scene.addEventListener('pointerdown', e => {
+  if (state !== 'hold' || grip !== null || e.button || at < LAST) return;
+  const b = live?.hit(e.clientX, e.clientY); if (!b) return;
+  e.preventDefault(); grip = e.pointerId; try { scene.setPointerCapture(grip); } catch {}
+  scene.classList.add('grabbing'); live.grab(b, e.clientX, e.clientY);
+});
+scene.addEventListener('pointermove', e => { if (e.pointerId === grip) live.move(e.clientX, e.clientY); });
+for (const n of ['pointerup', 'pointercancel']) scene.addEventListener(n, e => { if (e.pointerId !== grip) return; grip = null; scene.classList.remove('grabbing'); live.drop(n === 'pointercancel' || reduce.matches); look(e.clientX, e.clientY); });
+
+/* ---------------------------------------------------------------- rulebook between table and hand */
+const FW = 1588, FH = 756;
+function toQuad(q) { // CSS matrix that maps the FW x FH box onto four corners
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
+  const dx1 = x1 - x2, dx2 = x3 - x2, sx = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, sy = y0 - y1 + y2 - y3;
+  const d = dx1 * dy2 - dx2 * dy1, g = (sx * dy2 - dx2 * sy) / d, h = (dx1 * sy - sx * dy1) / d;
+  return `matrix3d(${[(x1 - x0 + g * x1) / FW, (y1 - y0 + g * y1) / FW, 0, g / FW, (x3 - x0 + h * x3) / FH, (y3 - y0 + h * y3) / FH, 0, h / FH, 0, 0, 1, 0, x0, y0, 0, 1].map(n => n.toFixed(9)).join()})`;
+}
+const mix = (a, b, t) => a.map((p, i) => [p[0] + (b[i][0] - p[0]) * t, p[1] + (b[i][1] - p[1]) * t]);
+const clamp = x => Math.min(1, Math.max(0, x));
+let lift = 0, hover = false, bump = 0, timer = 0, looping = false;
+// e = 0 on the table, 1 in the flipbook's place
+function paint(e) {
+  const base = QUAD.map(([x, y]) => [R.x + x * R.w, R.y + y * R.h]);
+  const c = [0, 1].map(i => (base[0][i] + base[1][i] + base[2][i] + base[3][i]) / 4), up = R.h * .014 * lift;
+  const held = base.map(p => [c[0] + (p[0] - c[0]) * (1 + .06 * lift), c[1] + (p[1] - c[1]) * (1 + .06 * lift) - up]);
+  fly.style.transform = toQuad(e ? mix(held, corners(), e) : held);
+  cast.style.transform = toQuad(base.map(p => [p[0] + up * .3, p[1] + up * 1.1]));
+  const on = lift > .002 || e > 0;
+  lit.style.opacity = on ? 1 : 0;
+  cover.style.opacity = clamp((e - .3) / .5);
+  plate.style.opacity = on ? clamp(lift * 6 + e * 6) : 0;
+  cast.style.visibility = on ? 'visible' : 'hidden';
+  cast.style.opacity = clamp(lift * 3 + e) * .6 * (1 - e);
+  dark.style.opacity = clamp(e * 1.25);
+}
+let last = 0;
+function wake() { if (!looping) { looping = true; last = performance.now(); requestAnimationFrame(ease1); } }
+function ease1(now) { // hover and the idle nudge
+  if (state !== 'hold') { looping = false; return; }
+  const to = hover ? 1 : now < bump ? .75 : 0;
+  lift += (to - lift) * (reduce.matches ? 1 : 1 - Math.exp(-(now - last) / 85)); last = now;
+  if (Math.abs(to - lift) < .002) lift = to;
+  paint(0);
+  if (lift !== to || now < bump) requestAnimationFrame(ease1); else looping = false;
+}
+function nudge(wait) { // the rulebook stirs every few seconds until someone picks it up
+  clearTimeout(timer);
+  if (reduce.matches) return;
+  timer = setTimeout(() => { if (state !== 'hold') return; if (!hover) { bump = performance.now() + 420; wake(); } nudge(3200); }, wait);
+}
+const over = on => () => { hover = on; if (state === 'hold') wake(); };
+fly.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') over(true)(); });
+fly.addEventListener('pointerleave', over(false));
+fly.addEventListener('focus', () => { if (fly.matches(':focus-visible')) over(true)(); });
+fly.addEventListener('blur', over(false));
+fly.addEventListener('click', e => pickUp(e.detail === 0));
+
+const inOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+function animate(ms, step) {
+  if (reduce.matches) { step(1); return Promise.resolve(); }
+  return new Promise(done => { const t0 = performance.now(); const f = now => { const k = clamp((now - t0) / ms); step(inOut(k)); k < 1 ? requestAnimationFrame(f) : done(); }; requestAnimationFrame(f); });
+}
+let byKey = false;
+async function pickUp(key) {
+  if (state !== 'hold') return;
+  state = 'fly'; byKey = key; clearTimeout(timer);
+  document.documentElement.style.overflow = 'hidden'; // the page holds still while reading
+  const l0 = lift;
+  await animate(950, k => { lift = l0 + (1 - l0) * k; paint(k); });
+  stage.classList.add('on'); fly.style.visibility = 'hidden'; cast.style.visibility = 'hidden';
+  state = 'read'; stage.focus({ preventScroll: true });
+}
+async function putBack() {
+  if (state !== 'read') return;
+  state = 'fly'; hover = false;
+  const n = flipped();                              // close the book first
+  for (let i = n - 1; i >= 0; i--) tween(leaves[i], 0, 460, (n - 1 - i) * 80);
+  while (anyMoving()) await new Promise(requestAnimationFrame);
+  lift = 1; paint(1); fly.style.visibility = 'visible'; stage.classList.remove('on');
+  await animate(850, k => { lift = 1 - k; paint(1 - k); });
+  lift = 0; paint(0); state = 'hold';
+  document.documentElement.style.overflow = '';
+  if (byKey) fly.focus({ preventScroll: true }); else document.activeElement?.blur();
+  nudge(2500); follow();
+}
+
+/* ---------------------------------------------------------------- flipbook (from rulebook-flipbook/index.html) */
+const N = 10, L = N / 2, PAGE = 794 / 378;
+const ALTS = ['Cover', 'Overview and components', 'Setup', 'Your turn', 'Phase 1, Gather', 'Phase 2, Forge', 'Phase 3, Strike and spoils', 'End of the game and quick reference', 'Play online and credits', 'Back cover'];
+const book = $('book'), stage = $('stage'), shadow = $('shadow');
+
+// five leaves: front = odd page, back = even page
+const leaves = [];
+for (let i = 0; i < L; i++) {
+  const el = document.createElement('div'); el.className = 'leaf';
+  el.innerHTML = `<div class="face front"><img src="pages/p${2 * i + 1}.webp" alt="Page ${2 * i + 1}: ${ALTS[2 * i]}"><div class="shade"></div></div>` +
+                 `<div class="face back"><img src="pages/p${2 * i + 2}.webp" alt="Page ${2 * i + 2}: ${ALTS[2 * i + 1]}"><div class="shade"></div></div>`;
+  book.appendChild(el);
+  leaves.push({ el, front: el.children[0], back: el.children[1], t: 0, tw: null });
+}
+
+let mode = 'h', W = 0, H = 0;
+function layout() {
+  const r = stage.getBoundingClientRect();
+  const aw = r.width - 32, ah = r.height - 24 - 2 * 76; // room for the button below the book
+  mode = (r.width / r.height > 1.25 && r.width > 640) ? 'h' : 'v';
+  if (mode === 'h') { W = Math.min(aw / 2, ah * 0.92 * PAGE); H = W / PAGE; }
+  else { W = Math.min(aw, ah / 2 * 0.95 * PAGE); H = W / PAGE; }
+  book.style.width = (mode === 'h' ? 2 * W : W) + 'px';
+  book.style.height = (mode === 'h' ? H : 2 * H) + 'px';
+  leaves.forEach(l => {
+    const s = l.el.style;
+    s.width = W + 'px'; s.height = H + 'px';
+    s.left = (mode === 'h' ? W : 0) + 'px'; s.top = (mode === 'h' ? 0 : H) + 'px';
+    s.transformOrigin = mode === 'h' ? 'left center' : 'center top';
+    l.back.style.transform = mode === 'h' ? 'rotateY(180deg)' : 'rotateX(180deg)';
+    const grad = mode === 'h' ? '90deg' : '180deg';
+    l.front.children[1].style.background = `linear-gradient(${grad},rgba(0,0,0,.55),rgba(0,0,0,.05) 60%,rgba(0,0,0,0))`;
+    l.back.children[1].style.background = `linear-gradient(${mode === 'h' ? '270deg' : '0deg'},rgba(0,0,0,.45),rgba(0,0,0,0) 55%)`;
+  });
+  draw();
+}
+
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+function draw() {
+  leaves.forEach((l, i) => {
+    const t = l.t, z = t < .5 ? (L - i) * .7 : -(i + 1) * .7;
+    const rot = mode === 'h' ? `rotateY(${-180 * t}deg)` : `rotateX(${180 * t}deg)`;
+    l.el.style.transform = `${rot} translateZ(${z}px)`;
+    const lift = Math.sin(Math.PI * t);
+    l.front.children[1].style.opacity = (lift * .9).toFixed(3);
+    l.back.children[1].style.opacity = (lift * .7).toFixed(3);
+  });
+  // centre the closed book: cover alone at the start, last page alone at the end
+  const s = (-.5 * (1 - leaves[0].t) + .5 * leaves[L - 1].t);
+  const tilt = mode === 'h' ? 14 : 8;
+  book.style.transform = mode === 'h' ? `rotateX(${tilt}deg) translateX(${s * W}px)` : `rotateX(${tilt}deg) translateY(${s * H}px)`;
+  // book-shaped shadow. The book is always re-centred on the stage, so the shadow stays centred too, just below it
+  const open = 2 - Math.abs(s) * 2; // 1 = closed, 2 = full spread
+  shadow.style.width = (mode === 'h' ? open : 1) * W * .98 + 'px';
+  shadow.style.height = (mode === 'h' ? 1 : open) * H * .96 + 'px';
+  shadow.style.filter = `blur(${H * .07}px)`;
+  shadow.style.transform = `translate(-50%, calc(-50% + ${H * .1}px))`;
+}
+
+const anyMoving = () => leaves.some(l => l.tw);
+let raf = 0;
+function tween(l, to, dur, delay = 0) {
+  if (reduce.matches) { l.t = to; l.tw = null; draw(); return; }
+  l.tw = { from: l.t, to, dur: dur * Math.abs(to - l.t) + 80, t0: performance.now() + delay };
+  if (!raf) raf = requestAnimationFrame(tick);
+}
+function tick(now) {
+  raf = 0;
+  leaves.forEach(l => {
+    if (!l.tw) return;
+    const k = Math.min(1, Math.max(0, (now - l.tw.t0) / l.tw.dur));
+    l.t = l.tw.from + (l.tw.to - l.tw.from) * ease(k);
+    if (k >= 1) { l.t = l.tw.to; l.tw = null; }
+  });
+  draw();
+  if (anyMoving()) raf = requestAnimationFrame(tick);
+}
+
+// target state: the leaves that end flipped
+const flipped = () => leaves.reduce((n, l) => n + ((l.tw ? l.tw.to : l.t) > .5 ? 1 : 0), 0);
+function next() { const n = flipped(); if (n < L) tween(leaves[n], 1, 750); else putBack(); }
+function prev() { const n = flipped(); if (n > 0) tween(leaves[n - 1], 0, 750); else putBack(); }
+addEventListener('keydown', e => {
+  if (state !== 'read') return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); next(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+  else if (e.key === 'Escape') { e.preventDefault(); putBack(); }
+});
+
+// drag a page; a short tap turns it
+let drag = null;
+book.addEventListener('pointerdown', e => {
+  if (state !== 'read') return;
+  const r = book.getBoundingClientRect();
+  const forward = mode === 'h' ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2;
+  const n = flipped();
+  const idx = forward ? n : n - 1;
+  if (idx < 0 || idx >= L) return;
+  const l = leaves[idx]; l.tw = null;
+  drag = { l, forward, x: e.clientX, y: e.clientY, t: l.t, moved: 0 };
+  book.classList.add('drag'); book.setPointerCapture(e.pointerId);
+});
+book.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+  const d = mode === 'h' ? -dx / (W * 1.4) : -dy / (H * 1.4);
+  drag.l.t = Math.min(1, Math.max(0, drag.t + d));
+  draw();
+});
+function release() {
+  if (!drag) return;
+  const { l, forward, moved } = drag; drag = null; book.classList.remove('drag');
+  if (moved < 6) tween(l, forward ? 1 : 0, 750);
+  else tween(l, forward ? (l.t > .3 ? 1 : 0) : (l.t < .7 ? 0 : 1), 600);
+}
+book.addEventListener('pointerup', release);
+book.addEventListener('pointercancel', release);
+// where the closed cover sits on screen, read from four corner marks
+for (const c of ['left:0;top:0', 'right:0;top:0', 'right:0;bottom:0', 'left:0;bottom:0']) leaves[0].front.insertAdjacentHTML('beforeend', `<i style="${c}"></i>`);
+const marks = [...leaves[0].front.querySelectorAll('i')];
+const corners = () => marks.map(m => { const r = m.getBoundingClientRect(); return [r.left, r.top]; });
+// a tap on the table puts the book back
+let onLeaf = false;
+stage.addEventListener('pointerdown', e => { onLeaf = !!e.target.closest('.leaf'); }, true);
+stage.addEventListener('click', e => { if (!onLeaf && !e.target.closest('.leaf') && !anyMoving()) putBack(); });
+$('back').addEventListener('click', putBack);
+
+const ro = new ResizeObserver(() => { layout(); place(); if (state === 'hold') paint(0); });
+layout(); place(); paint(0); ro.observe(stage);
+hold.addEventListener('load', () => { if (state !== 'film') extend(hold); });
+const loadFilm = () => innerWidth * devicePixelRatio > 1700 && !navigator.connection?.saveData ? load('media/unbox-large.mp4', 12939112) : load('media/unbox.mp4', 7114453);
+
+/* ---------------------------------------------------------------- the ad comes first */
+const ad = $('ad'), adv = $('adv');
+let filmAsked = false, adDone = false, pulled = 0;
+const askFilm = () => { if (!filmAsked) { filmAsked = true; loadFilm(); } };
+history.scrollRestoration = 'manual'; scrollTo(0, 0);
+document.documentElement.style.overflow = 'hidden';
+function endAd(wait = 0) {
+  if (adDone) return; adDone = true; askFilm();
+  setTimeout(() => {
+    ad.classList.add('off'); const v0 = adv.volume; let k = 0;
+    const hush = setInterval(() => { k = Math.min(1, k + .05); adv.volume = v0 * (1 - k); if (k < 1) return; clearInterval(hush); adv.pause(); ad.remove(); document.documentElement.style.overflow = ''; }, 40);
+  }, wait);
+}
+adv.addEventListener('ended', () => endAd(500));                       // the title stays a moment, then the box
+adv.addEventListener('error', () => endAd());
+adv.addEventListener('canplaythrough', askFilm, { once: true });       // the box film loads behind it, once the ad runs smoothly
+setTimeout(askFilm, 4000);
+adv.play().catch(() => { $('sound').textContent = 'Play'; });          // autoplay refused: a button starts it
+$('sound').addEventListener('click', () => {
+  if (adv.paused && !adv.ended) { adv.muted = false; adv.play(); }
+  else adv.muted = !adv.muted;
+  $('sound').textContent = adv.muted ? 'Sound on' : 'Sound off';
+});
+$('skip').addEventListener('click', () => endAd());
+ad.addEventListener('wheel', e => { pulled += e.deltaY; if (pulled > 60) endAd(); }, { passive: true }); // scrolling on also moves on
+let ty = 0; ad.addEventListener('touchstart', e => { ty = e.touches[0].clientY; }, { passive: true });
+ad.addEventListener('touchmove', e => { if (ty - e.touches[0].clientY > 40) endAd(); }, { passive: true });
+addEventListener('keydown', e => { if (!adDone && ['Escape', 'ArrowDown', 'PageDown'].includes(e.key)) endAd(); });
+}
+</script>
+</body>
+</html>
