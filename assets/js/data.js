@@ -209,7 +209,7 @@ window.WORK = {
       idea: 'Gather, forge and be the last one standing. Six seats, one life each, 60 gem cards, 20 in each color. Three gems make a weapon.',
       chapters: [
         { label: 'Rules as identity', text: 'Three red make a Dagger, which strikes one player. Three blue make a Shield, which blocks one dagger. Three purple make a Hammer, which breaks a shield. One color per gem and per tool.',
-          swatches: [['Red', '#F73130'], ['Blue', '#0165CC'], ['Purple', '#7B22B0'], ['Cream', '#F6F0EB'], ['Ink', '#1C1C1C']],
+          swatches: [['Red', '#F6312D'], ['Blue', '#0064CD'], ['Purple', '#7B20AF'], ['Cream', '#F4EDE4'], ['Ink', '#212121']],
           media: [
             { src: 'motion/the-workshop/the-workshop-3d-cards.webp', alt: 'Close-up in 3D of the six dealt piles: red, blue and purple gems above dagger, shield and hammer', span: 'full' }
           ] },
@@ -218,11 +218,11 @@ window.WORK = {
             { src: 'the-workshop/card-gem-red.webp', alt: 'Gem deck front: red gem', span: 'quarter', ar: '692 / 902', blend: true },
             { src: 'the-workshop/card-gem-blue.webp', alt: 'Gem deck front: blue gem', span: 'quarter', ar: '692 / 902', blend: true },
             { src: 'the-workshop/card-gem-purple.webp', alt: 'Gem deck front: purple gem', span: 'quarter', ar: '692 / 902', blend: true },
-            { src: 'the-workshop/card-gem-forged.webp', alt: 'Gem deck back: a three-color gem', span: 'quarter', ar: '692 / 902', blend: true },
+            { src: 'the-workshop/card-gem-forged.webp', alt: 'Gem deck back: a red, blue and purple gem on black', span: 'quarter', ar: '692 / 902', blend: true },
             { src: 'the-workshop/card-tool-dagger.webp', alt: 'FORGED deck front: dagger on red', span: 'quarter', ar: '817 / 1065', blend: true },
             { src: 'the-workshop/card-tool-shield.webp', alt: 'FORGED deck front: shield on blue', span: 'quarter', ar: '817 / 1065', blend: true },
             { src: 'the-workshop/card-tool-hammer.webp', alt: 'FORGED deck front: hammer on purple', span: 'quarter', ar: '817 / 1065', blend: true },
-            { src: 'the-workshop/card-tool-forged.webp', alt: 'FORGED deck back: the word Forged over an anvil', span: 'quarter', ar: '817 / 1065', blend: true }
+            { src: 'the-workshop/card-tool-forged.webp', alt: 'FORGED deck back: the word Forged and an anvil, mirrored top to bottom', span: 'quarter', ar: '817 / 1065', blend: true }
           ] },
         { label: 'Packaging', text: 'A black lid and a cream base, folded from two nets of the same angular shards.',
           media: [
